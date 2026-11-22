@@ -1,6 +1,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { calculateWeekProgress } from '@/utils/progress'
+import { formatInTimeZone } from 'date-fns-tz'
 import { startOfWeek, format, addDays } from 'date-fns'
 import ClaimBonusButton from './ClaimBonusButton'
 
@@ -8,10 +9,15 @@ export default async function WeeklyProgressCard({ userId, communityId }: { user
   const supabase = await createClient()
 
   // 1. Calculate current week progress
-  const today = new Date()
+  const today = new Date(formatInTimeZone(new Date(), 'Asia/Seoul', 'yyyy-MM-dd') + 'T00:00:00')
   const weekStart = startOfWeek(today, { weekStartsOn: 0 })
   const currentWeekStartStr = format(weekStart, 'yyyy-MM-dd')
   const weekDaysStr = Array.from({ length: 7 }).map((_, i) => format(addDays(weekStart, i), 'yyyy-MM-dd'))
+
+  const { data: community } = await supabase.from('communities')
+    .select('talent_start_date').eq('id', communityId).single()
+  const eligibleWeek = (start: string) => !community?.talent_start_date || start >= community.talent_start_date
+  const todayStr = format(today, 'yyyy-MM-dd')
 
   const { data: allItems } = await supabase
     .from('checklist_items')
@@ -61,7 +67,7 @@ export default async function WeeklyProgressCard({ userId, communityId }: { user
       .is('deleted_at', null)
       .maybeSingle()
       
-    if (!claimedPast) {
+    if (!claimedPast && eligibleWeek(pastWeekStartStr)) {
       // Check if it was perfect
       const { data: pastRecords } = await supabase
         .from('checklist_records')
@@ -112,7 +118,7 @@ export default async function WeeklyProgressCard({ userId, communityId }: { user
           </p>
         </div>
 
-        {progress.isPerfect && progress.total > 0 && !claimedCurrentWeek && (
+        {progress.isPerfect && progress.total > 0 && !claimedCurrentWeek && eligibleWeek(currentWeekStartStr) && weekDaysStr[6] <= todayStr && (
           <ClaimBonusButton weekStart={currentWeekStartStr} />
         )}
         

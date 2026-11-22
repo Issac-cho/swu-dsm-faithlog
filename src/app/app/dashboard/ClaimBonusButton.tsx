@@ -13,11 +13,15 @@ export default function ClaimBonusButton({ weekStart }: { weekStart: string }) {
 
   const handleClaim = () => {
     startTransition(async () => {
-      const result = await trackAction('claimPerfectWeekBonus', () => claimPerfectWeekBonus(weekStart))
-      if (result.success) {
-        setClaimed(true)
-      } else {
-        alert(result.error || '보상 수령에 실패했습니다.')
+      try {
+        const result = await trackAction('claimPerfectWeekBonus', () => claimPerfectWeekBonus(weekStart))
+        if (result.success) {
+          setClaimed(true)
+        } else {
+          alert(result.error || '보상 수령에 실패했습니다.')
+        }
+      } catch {
+        alert('연결을 확인하고 보상 수령을 다시 시도해주세요.')
       }
     })
   }
