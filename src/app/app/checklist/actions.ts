@@ -40,6 +40,7 @@ export async function toggleRecord(itemId: string, date: string, completed: bool
 
   if (error) return { error: error.message }
 
+  revalidatePath('/app/prayer')
   revalidatePath('/app/checklist')
   revalidatePath('/app/history')
   revalidatePath('/app/dashboard')
@@ -145,6 +146,7 @@ export async function addCustomItem(communityId: string, name: string) {
 
   if (error) return { error: error.message }
   
+  revalidatePath('/app/prayer')
   revalidatePath('/app/checklist')
   revalidatePath('/app/history')
   return { success: true }
@@ -171,6 +173,7 @@ export async function deleteCustomItem(itemId: string) {
 
   if (error) return { error: error.message }
   
+  revalidatePath('/app/prayer')
   revalidatePath('/app/checklist')
   revalidatePath('/app/history')
   return { success: true }

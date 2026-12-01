@@ -1,3 +1,4 @@
+import PrayerSettings from './PrayerSettings'
 import DashboardEditor from '@/app/app/admin/DashboardEditor'
 import { getDashboardLayout } from '@/lib/dashboard-layout-server'
 import { getCommunityModules } from '@/lib/community-modules-server'
@@ -55,6 +56,10 @@ export default async function AdminPage() {
   const joinPassword = communityInfo?.join_password || ''
 
   const modules = await getCommunityModules(supabase, communityId)
+  const { data: prayerCampaigns, error: prayerError } = hasModule(modules, 'prayer')
+    ? await supabase.from('prayer_campaigns').select('*').eq('community_id', communityId).order('start_date', { ascending: false })
+    : { data: [], error: null }
+  if (prayerError) throw new Error('일천번제 설정을 불러오지 못했습니다. DB 마이그레이션을 확인해주세요.')
   const dashboardLayout = await getDashboardLayout(supabase, communityId)
 
   // Fetch cells
@@ -102,6 +107,8 @@ export default async function AdminPage() {
       </div>
 
       <ModuleManager key={modules.join(',')} communityId={communityId} enabled={modules} />
+
+      {hasModule(modules, 'prayer') && <PrayerSettings key={JSON.stringify(prayerCampaigns)} communityId={communityId} campaigns={prayerCampaigns || []} />}
 
       <DashboardEditor key={JSON.stringify([modules, dashboardLayout])} communityId={communityId} modules={modules} initialLayout={dashboardLayout} />
 

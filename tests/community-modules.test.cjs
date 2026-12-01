@@ -14,12 +14,14 @@ function load(file, require = () => { throw new Error('Unexpected import') }) {
 }
 const modules = load('src/lib/community-modules.ts')
 
-test('all 64 module combinations gate menus, talent dependencies, and relationship permissions', () => {
-  for (let mask = 0; mask < 64; mask++) {
+test('all module combinations gate menus, talent dependencies, and relationship permissions', () => {
+  for (let mask = 0; mask < (1 << modules.MODULES.length); mask++) {
     const enabled = modules.MODULES.filter((_, index) => mask & (1 << index)).map(m => m.id)
     const has = id => enabled.includes(id)
     assert.equal(modules.hasModule(enabled, 'talent'), has('talent') && has('checklist'))
+    assert.equal(modules.hasModule(enabled, 'prayer'), has('prayer') && has('checklist'))
     const urls = modules.communityNav(enabled).map(item => item.href)
+    assert.equal(urls.includes('/app/prayer'), has('prayer') && has('checklist'))
     assert.equal(urls.includes('/app/history'), has('checklist'))
     assert.equal(urls.includes('/app/reflection'), has('reflection'))
     for (const id of ['cell', 'shepherd', 'directory']) assert.equal(urls.includes(`/app/${id}`), has(id))
@@ -43,7 +45,7 @@ test('settings reject forged modules and invalid dependencies before calling the
     }) }
     throw new Error(name)
   })
-  for (const enabled of [null, ['unknown'], ['talent'], ['cell', 'cell'], [null]]) {
+  for (const enabled of [null, ['unknown'], ['talent'], ['prayer'], ['cell', 'cell'], [null]]) {
     assert.ok((await actions.updateCommunityModules('community', enabled)).error)
   }
   assert.equal(writes, 0)

@@ -1,3 +1,7 @@
+import PrayerInput from '../prayer/PrayerInput'
+import { validDate } from '@/lib/prayer'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { requireCommunityModule } from '@/lib/community-modules-server'
 import { hasModule } from '@/lib/community-modules'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -29,11 +33,23 @@ export default async function ChecklistPage({
     format(subDays(localToday, 6 - i), 'yyyy-MM-dd')
   )
 
-  // Validate requested date — must be within [today-6, today]
+  const { data: prayerCampaigns, error: prayerError } = hasModule(modules, 'prayer')
+    ? await supabase.from('prayer_campaigns').select('*').eq('community_id', membership.community_id)
+    : { data: [], error: null }
+  if (prayerError) throw new Error('일천번제 기간을 불러오지 못했습니다.')
+
+  // Only prayer can be edited outside the usual seven-day checklist window.
   const requestedDate = resolvedParams.date
-  const date = (requestedDate && requestedDate >= minDate && requestedDate <= todayInKST)
+  const prayerDateAllowed = requestedDate && validDate(requestedDate) && requestedDate <= todayInKST && prayerCampaigns?.some(c => requestedDate >= c.start_date && requestedDate <= c.end_date)
+  const date = (requestedDate && validDate(requestedDate) && requestedDate <= todayInKST && (requestedDate >= minDate || prayerDateAllowed))
     ? requestedDate
     : todayInKST
+
+  const prayerCampaign = prayerCampaigns?.find(c => date >= c.start_date && date <= c.end_date)
+  const { data: prayerRecord, error: prayerRecordError } = prayerCampaign
+    ? await supabase.from('prayer_records').select('minutes').eq('campaign_id', prayerCampaign.id).eq('user_id', user.id).eq('record_date', date).maybeSingle()
+    : { data: null, error: null }
+  if (prayerRecordError) throw new Error('기도 시간을 불러오지 못했습니다.')
 
   // Get active membership
 
@@ -60,12 +76,14 @@ export default async function ChecklistPage({
     .order('sort_order', { ascending: true })
 
   // Get records for the selected date
-  const { data: records } = await supabase
+  const { data: records, error: recordsError } = await supabase
     .from('checklist_records')
     .select('*')
     .is('deleted_at', null)
     .eq('user_id', user.id)
     .eq('record_date', date)
+
+  if (recordsError) throw new Error('체크리스트 기록을 불러오지 못했습니다.')
 
   const recordsMap = records?.reduce((acc, record) => {
     acc[record.checklist_item_id] = record
@@ -85,6 +103,13 @@ export default async function ChecklistPage({
 
       {/* 7-Day Rolling Navigator */}
       <WeekDayNav recentDays={recentDays} selectedDate={date} todayStr={todayInKST} />
+      {requestedDate && requestedDate !== date && <p role="alert" className="text-sm text-destructive">선택한 날짜는 입력할 수 없습니다. 최근 7일 또는 일천번제 기간 안의 지난 날짜를 선택해주세요.</p>}
+
+      {!!prayerCampaigns?.length && <form key={date} className="flex flex-wrap items-end gap-2">
+        <label className="text-sm">일천번제 과거 기록 날짜<Input type="date" name="date" defaultValue={date} max={todayInKST} required /></label>
+        <Button type="submit" variant="outline">날짜 선택</Button>
+        <p className="w-full text-xs text-muted-foreground">일천번제 기간 안의 과거 기도 기록을 수정할 수 있습니다. 7일 이전 입력에는 새 달란트가 지급되지 않습니다.</p>
+      </form>}
 
       <Card className={`relative overflow-hidden transition-all duration-300 ${activeBonus ? 'border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 shadow-md ring-1 ring-yellow-400/50' : ''}`}>
         {activeBonus && (
@@ -111,7 +136,12 @@ export default async function ChecklistPage({
           </div>
         </CardHeader>
         <CardContent className="space-y-2">
-          {items?.map((item) => (
+          {items?.filter(item => date >= minDate || (prayerCampaign && item.type === 'SYSTEM' && item.name === '기도')).map((item) => (
+            prayerCampaign && item.type === 'SYSTEM' && item.name === '기도' ? <PrayerInput
+              key={`${date}-${item.id}-${prayerRecord?.minutes || 0}-${recordsMap[item.id]?.completed || false}`}
+              campaignId={prayerCampaign.id} date={date} initialMinutes={prayerRecord?.minutes || 0}
+              completed={recordsMap[item.id]?.completed || false}
+            /> :
             <ChecklistItemComponent
               key={`${date}-${item.id}`}
               item={item}

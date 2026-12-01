@@ -4,6 +4,7 @@ export const MODULES = [
   { id: 'talent', name: '달란트', description: '체크 보상, 기간별 보너스와 주간 올체크 보상 (체크리스트 필요)' },
   { id: 'cell', name: '셀', description: '셀 구성과 배정, 우리 셀 구성원 보기' },
   { id: 'shepherd', name: '목양', description: '목자와 양 연결, 체크리스트 사용 시 연결된 회원의 기록 조회' },
+  { id: 'prayer', name: '일천번제', description: '기간별 기도 시간 기록과 공동체 목표 달성 현황 (체크리스트 필요)' },
   { id: 'directory', name: '주소록', description: '공동체 구성원과 역할 보기' },
 ] as const
 
@@ -14,7 +15,7 @@ export function isModuleId(value: unknown): value is ModuleId {
 }
 
 export function hasModule(enabled: readonly string[], module: ModuleId): boolean {
-  return enabled.includes(module) && (module !== 'talent' || enabled.includes('checklist'))
+  return enabled.includes(module) && (!['talent', 'prayer'].includes(module) || enabled.includes('checklist'))
 }
 
 export function canViewMemberHistory(enabled: readonly string[], viewer: {
@@ -35,6 +36,7 @@ export const COMMUNITY_NAV = [
   { href: '/app/cell', label: '우리 셀', module: 'cell' },
   { href: '/app/shepherd', label: '목양', module: 'shepherd' },
   { href: '/app/directory', label: '주소록', module: 'directory' },
+  { href: '/app/prayer', label: '일천번제', module: 'prayer' },
   { href: '/app/settings', label: '내 정보' },
 ] satisfies { href: string; label: string; module?: ModuleId }[]
 

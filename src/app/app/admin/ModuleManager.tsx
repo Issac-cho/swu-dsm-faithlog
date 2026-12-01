@@ -15,7 +15,7 @@ export default function ModuleManager({ communityId, enabled }: { communityId: s
 
   function toggle(id: ModuleId, checked: boolean) {
     setMessage('')
-    setSelected(current => checked ? [...current, id] : current.filter(value => value !== id && (id !== 'checklist' || value !== 'talent')))
+    setSelected(current => checked ? [...current, id] : current.filter(value => value !== id && (id !== 'checklist' || !['talent', 'prayer'].includes(value))))
   }
 
   return <Card>
@@ -28,12 +28,12 @@ export default function ModuleManager({ communityId, enabled }: { communityId: s
         <legend className="sr-only">사용할 기능 선택</legend>
         {MODULES.map(module => <label key={module.id} className="flex items-start gap-3 rounded-md border p-3">
           <input type="checkbox" className="mt-1 h-4 w-4" checked={selected.includes(module.id)}
-            disabled={module.id === 'talent' && !selected.includes('checklist')}
+            disabled={['talent', 'prayer'].includes(module.id) && !selected.includes('checklist')}
             onChange={event => toggle(module.id, event.target.checked)} />
           <span><span className="block font-medium">{module.name}</span><span className="text-sm text-muted-foreground">{module.description}</span></span>
         </label>)}
       </fieldset>
-      <p className="text-sm text-muted-foreground">체크리스트를 끄면 달란트도 함께 꺼집니다. 셀·목양·주소록의 기록 링크와 달란트 표시는 관련 기능이 켜져 있을 때만 제공됩니다.</p>
+      <p className="text-sm text-muted-foreground">체크리스트를 끄면 달란트와 일천번제도 함께 꺼집니다. 셀·목양·주소록의 기록 링크와 달란트 표시는 관련 기능이 켜져 있을 때만 제공됩니다.</p>
       <Button disabled={pending} onClick={() => startTransition(async () => {
         try {
           const result = await updateCommunityModules(communityId, selected)
