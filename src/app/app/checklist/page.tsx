@@ -1,7 +1,5 @@
 import PrayerInput from '../prayer/PrayerInput'
 import { validDate } from '@/lib/prayer'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { requireCommunityModule } from '@/lib/community-modules-server'
 import { hasModule } from '@/lib/community-modules'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -104,12 +102,6 @@ export default async function ChecklistPage({
       {/* 7-Day Rolling Navigator */}
       <WeekDayNav recentDays={recentDays} selectedDate={date} todayStr={todayInKST} />
       {requestedDate && requestedDate !== date && <p role="alert" className="text-sm text-destructive">선택한 날짜는 입력할 수 없습니다. 최근 7일 또는 일천번제 기간 안의 지난 날짜를 선택해주세요.</p>}
-
-      {!!prayerCampaigns?.length && <form key={date} className="flex flex-wrap items-end gap-2">
-        <label className="text-sm">일천번제 과거 기록 날짜<Input type="date" name="date" defaultValue={date} max={todayInKST} required /></label>
-        <Button type="submit" variant="outline">날짜 선택</Button>
-        <p className="w-full text-xs text-muted-foreground">일천번제 기간 안의 과거 기도 기록을 수정할 수 있습니다. 7일 이전 입력에는 새 달란트가 지급되지 않습니다.</p>
-      </form>}
 
       <Card className={`relative overflow-hidden transition-all duration-300 ${activeBonus ? 'border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 shadow-md ring-1 ring-yellow-400/50' : ''}`}>
         {activeBonus && (
