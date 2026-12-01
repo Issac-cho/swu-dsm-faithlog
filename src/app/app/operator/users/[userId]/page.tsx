@@ -1,3 +1,5 @@
+import { getCommunityModules } from '@/lib/community-modules-server'
+import { hasModule } from '@/lib/community-modules'
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card'
@@ -36,34 +38,44 @@ export default async function OperatorUserDetailPage({ params, searchParams }: {
   // Fetch Memberships
   const { data: memberships } = await supabase
     .from('community_memberships')
-    .select('id, role, community:communities(name), cell:cells(name)')
+    .select('id, community_id, role, community:communities(name), cell:cells(name)')
     .eq('user_id', targetUserId)
+
+  const moduleEntries = await Promise.all((memberships || []).map(async m =>
+    [m.community_id, await getCommunityModules(supabase, m.community_id)] as const))
+  const moduleMap = new Map(moduleEntries)
+  const talentCommunities = moduleEntries.filter(([, modules]) => hasModule(modules, 'talent')).map(([id]) => id)
+  const reflectionCommunities = moduleEntries.filter(([, modules]) => hasModule(modules, 'reflection')).map(([id]) => id)
+  const talentVisible = communityId ? hasModule(moduleMap.get(communityId) || [], 'talent') : talentCommunities.length > 0
+  const reflectionVisible = communityId ? hasModule(moduleMap.get(communityId) || [], 'reflection') : reflectionCommunities.length > 0
 
   // Fetch Talent Transactions
   let talentQuery = supabase
     .from('talent_transactions')
     .select('amount, reason, created_at')
     .eq('user_id', targetUserId)
+    .in('community_id', talentCommunities)
     
   if (communityId) {
     talentQuery = talentQuery.eq('community_id', communityId)
   }
 
-  const { data: talentTx } = await talentQuery.order('created_at', { ascending: false }).limit(50)
+  const { data: talentTx } = talentVisible ? await talentQuery.order('created_at', { ascending: false }).limit(50) : { data: [] }
 
   const totalTalent = talentTx?.reduce((acc, curr) => acc + curr.amount, 0) || 0
 
   // Fetch Weekly Reflections
   let reflectionQuery = supabase
     .from('weekly_reflections')
-    .select('week_start_date, content, commitment, updated_at')
+    .select('week_start_date, review, commitment, updated_at')
     .eq('user_id', targetUserId)
+    .in('community_id', reflectionCommunities)
 
   if (communityId) {
     reflectionQuery = reflectionQuery.eq('community_id', communityId)
   }
 
-  const { data: reflections } = await reflectionQuery.order('week_start_date', { ascending: false }).limit(10)
+  const { data: reflections } = reflectionVisible ? await reflectionQuery.order('week_start_date', { ascending: false }).limit(10) : { data: [] }
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-4xl mx-auto">
@@ -93,21 +105,21 @@ export default async function OperatorUserDetailPage({ params, searchParams }: {
                       <span className="font-bold">{(m.community as any)?.name}</span>
                       <div className="flex gap-2">
                         <span className="bg-primary/10 text-primary px-2 rounded-full text-xs">{m.role === 'admin' ? '관리자' : '일반'}</span>
-                        <span className="text-muted-foreground">{(m.cell as any)?.name || '셀 미배정'}</span>
+                        {hasModule(moduleMap.get(m.community_id) || [], 'cell') && <span className="text-muted-foreground">{(m.cell as any)?.name || '셀 미배정'}</span>}
                       </div>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
-            <div>
+            {talentVisible && <div>
               <h3 className="font-semibold border-b pb-1 mb-2">누적 달란트 (전체)</h3>
               <p className="text-2xl font-bold text-primary">{totalTalent.toLocaleString()} T</p>
-            </div>
+            </div>}
           </CardContent>
         </Card>
 
-        <Card>
+        {reflectionVisible && <Card>
           <CardHeader>
             <CardTitle>최근 다짐/평가 (최대 10건)</CardTitle>
           </CardHeader>
@@ -119,15 +131,15 @@ export default async function OperatorUserDetailPage({ params, searchParams }: {
                 <div key={i} className="bg-muted p-3 rounded-lg text-sm space-y-2">
                   <div className="font-bold text-xs text-muted-foreground">{r.week_start_date} 주간</div>
                   {r.commitment && <div><span className="font-semibold">다짐:</span> {r.commitment}</div>}
-                  {r.content && <div className="text-primary"><span className="font-semibold">회고:</span> {r.content}</div>}
+                  {r.review && <div className="text-primary"><span className="font-semibold">회고:</span> {r.review}</div>}
                 </div>
               ))
             )}
           </CardContent>
-        </Card>
+        </Card>}
       </div>
 
-      <Card>
+      {talentVisible && <Card>
         <CardHeader>
           <CardTitle>최근 달란트 트랜잭션 (최대 50건)</CardTitle>
         </CardHeader>
@@ -158,7 +170,7 @@ export default async function OperatorUserDetailPage({ params, searchParams }: {
             </TableBody>
           </Table>
         </CardContent>
-      </Card>
+      </Card>}
     </div>
   )
 }

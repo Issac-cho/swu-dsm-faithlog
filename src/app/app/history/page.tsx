@@ -1,5 +1,4 @@
-import { createClient } from '@/utils/supabase/server'
-import { redirect } from 'next/navigation'
+import { requireCommunityModule } from '@/lib/community-modules-server'
 import { startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, addDays, addMonths, subMonths, addYears, subYears, format, isSameMonth, subDays, eachDayOfInterval } from 'date-fns'
 import { formatInTimeZone } from 'date-fns-tz'
 import Link from 'next/link'
@@ -54,16 +53,18 @@ export default async function HistoryPage({
   const activeTab = resolvedSearchParams.tab || 'weekly'
   const targetUserId = resolvedSearchParams.userId
 
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) redirect('/login')
+  const { supabase, user, membership } = await requireCommunityModule('checklist')
 
   const today = new Date()
   const todayInKST = formatInTimeZone(today, 'Asia/Seoul', 'yyyy-MM-dd')
   
   // Determine whose data we are looking at
   const queryUserId = targetUserId || user.id
+
+  const { data: canRead, error: accessError } = await supabase.rpc('can_read_member_history', {
+    p_community_id: membership.community_id, p_target: queryUserId,
+  })
+  if (accessError || !canRead) return <div className="p-4 text-destructive">기록 조회 권한이 없습니다.</div>
 
   // If looking at someone else, fetch their name
   let targetUserName = ''
@@ -76,19 +77,6 @@ export default async function HistoryPage({
     if (profile) {
       targetUserName = profile.name
     }
-  }
-
-  // Check my membership (to ensure I'm logged in and in a community)
-  const { data: membership } = await supabase
-    .from('community_memberships')
-    .select('community_id')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .single()
-
-  if (!membership) {
-    redirect('/app/community/join')
   }
 
   // Common data
@@ -104,7 +92,6 @@ export default async function HistoryPage({
   // Target date for both tabs
   const dateParam = resolvedSearchParams.date || todayInKST
   const targetDate = new Date(`${dateParam}T12:00:00Z`)
-
 
   // --- WEEKLY TAB LOGIC ---
   const weekStart = startOfWeek(targetDate, { weekStartsOn: 0 })

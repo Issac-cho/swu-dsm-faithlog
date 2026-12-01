@@ -1,26 +1,25 @@
-import { createClient } from '@/utils/supabase/server'
-import { redirect } from 'next/navigation'
+import { requireCommunityModule } from '@/lib/community-modules-server'
+import { hasModule } from '@/lib/community-modules'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import Link from 'next/link'
 import { formatInTimeZone } from 'date-fns-tz'
 
 export default async function ShepherdPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) redirect('/login')
+  const { supabase, user, membership, modules } = await requireCommunityModule('shepherd')
 
   // Fetch my sheep
   const { data: sheepRels } = await supabase
     .from('shepherd_relationships')
     .select('sheep_id, profile:profiles!shepherd_relationships_sheep_id_fkey(name, avatar_icon)')
     .eq('shepherd_id', user.id)
+    .eq('community_id', membership.community_id)
 
   // Fetch my shepherds
   const { data: shepherdRels } = await supabase
     .from('shepherd_relationships')
     .select('shepherd_id, profile:profiles!shepherd_relationships_shepherd_id_fkey(name, avatar_icon)')
     .eq('sheep_id', user.id)
+    .eq('community_id', membership.community_id)
 
   const hasSheep = sheepRels && sheepRels.length > 0
   const hasShepherds = shepherdRels && shepherdRels.length > 0
@@ -30,7 +29,7 @@ export default async function ShepherdPage() {
     <div className="p-4 md:p-6 space-y-8">
       <div>
         <h1 className="text-2xl font-bold">목양</h1>
-        <p className="text-muted-foreground">목자와 양들의 영성생활 기록을 확인합니다.</p>
+        <p className="text-muted-foreground">나의 목자와 양을 확인합니다.</p>
       </div>
 
       <div className="space-y-4">
@@ -49,11 +48,11 @@ export default async function ShepherdPage() {
                         <span className="text-2xl">{avatar}</span>
                         <span>{name}</span>
                       </CardTitle>
-                      <CardDescription>
+                      {hasModule(modules, 'checklist') && <CardDescription>
                         <Link href={`/app/history?userId=${rel.shepherd_id}&date=${todayInKST}`} className="text-primary hover:underline">
                           체크리스트 기록 보기
                         </Link>
-                      </CardDescription>
+                      </CardDescription>}
                     </CardHeader>
                   </Card>
                 )
@@ -78,11 +77,11 @@ export default async function ShepherdPage() {
                         <span className="text-2xl">{avatar}</span>
                         <span>{name}</span>
                       </CardTitle>
-                      <CardDescription>
+                      {hasModule(modules, 'checklist') && <CardDescription>
                         <Link href={`/app/history?userId=${rel.sheep_id}&date=${todayInKST}`} className="text-primary hover:underline">
                           체크리스트 기록 보기
                         </Link>
-                      </CardDescription>
+                      </CardDescription>}
                     </CardHeader>
                   </Card>
                 )

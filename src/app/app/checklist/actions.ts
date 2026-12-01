@@ -1,5 +1,7 @@
 'use server'
 
+import { moduleActionError } from '@/lib/community-modules-server'
+
 import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { subDays, format } from 'date-fns'
@@ -21,6 +23,12 @@ export async function toggleRecord(itemId: string, date: string, completed: bool
   if (!isDateWithinSevenDays(date)) return { error: '수정 가능한 기간이 지났거나 유효하지 않은 날짜입니다.' }
   
   const supabase = await createClient()
+  const { data: item } = await supabase.from('checklist_items').select('community_id, user_id').eq('id', itemId).maybeSingle()
+  const { data: { user: owner } } = await supabase.auth.getUser()
+  if (!item || item.user_id !== owner?.id) return { error: '기록 접근 권한이 없습니다.' }
+  const moduleError = await moduleActionError(supabase, 'checklist', item.community_id)
+  if (moduleError) return { error: moduleError }
+
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Unauthorized' }
 
@@ -45,6 +53,12 @@ export async function updateRecordMemo(itemId: string, date: string, memo: strin
   if (!isDateWithinSevenDays(date)) return { error: '수정 가능한 기간이 지났거나 유효하지 않은 날짜입니다.' }
   
   const supabase = await createClient()
+  const { data: item } = await supabase.from('checklist_items').select('community_id, user_id').eq('id', itemId).maybeSingle()
+  const { data: { user: owner } } = await supabase.auth.getUser()
+  if (!item || item.user_id !== owner?.id) return { error: '기록 접근 권한이 없습니다.' }
+  const moduleError = await moduleActionError(supabase, 'checklist', item.community_id)
+  if (moduleError) return { error: moduleError }
+
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Unauthorized' }
 
@@ -88,6 +102,10 @@ export async function updateRecordMemo(itemId: string, date: string, memo: strin
 // Add a custom item
 export async function addCustomItem(communityId: string, name: string) {
   const supabase = await createClient()
+  const moduleError = await moduleActionError(supabase, 'checklist', communityId)
+  if (moduleError) return { error: moduleError }
+  if (!name.trim()) return { error: '항목 이름을 입력해주세요.' }
+
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Unauthorized' }
 
@@ -135,6 +153,12 @@ export async function addCustomItem(communityId: string, name: string) {
 // Soft-delete a custom item
 export async function deleteCustomItem(itemId: string) {
   const supabase = await createClient()
+  const { data: item } = await supabase.from('checklist_items').select('community_id, user_id').eq('id', itemId).maybeSingle()
+  const { data: { user: owner } } = await supabase.auth.getUser()
+  if (!item || item.user_id !== owner?.id) return { error: '기록 접근 권한이 없습니다.' }
+  const moduleError = await moduleActionError(supabase, 'checklist', item.community_id)
+  if (moduleError) return { error: moduleError }
+
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Unauthorized' }
 

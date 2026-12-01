@@ -1,5 +1,7 @@
 'use server'
 
+import { moduleActionError } from '@/lib/community-modules-server'
+
 import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
 
@@ -10,6 +12,10 @@ export async function saveReflection(
   content: string
 ) {
   const supabase = await createClient()
+  if (!['commitment', 'review'].includes(type)) return { error: '유효하지 않은 기록 종류입니다.' }
+  const moduleError = await moduleActionError(supabase, 'reflection', communityId)
+  if (moduleError) return { error: moduleError }
+
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) return { error: 'Unauthorized' }

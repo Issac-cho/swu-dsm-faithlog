@@ -18,9 +18,11 @@ type Member = { id: string; name: string; user_id: string }
 type Relationship = { id: string; shepherd_id: string; sheep_id: string }
 
 export default function AdminShepherdManager({
+  communityId,
   members,
   relationships,
 }: {
+  communityId: string
   members: Member[]
   relationships: Relationship[]
 }) {
@@ -33,7 +35,8 @@ export default function AdminShepherdManager({
     if (!shepherdId || !sheepId || shepherdId === sheepId) return
 
     startTransition(async () => {
-      await trackAction('assignShepherd', () => assignShepherd(shepherdId, sheepId))
+      const result = await trackAction('assignShepherd', () => assignShepherd(shepherdId, sheepId, communityId))
+      if (result.error) { alert(result.error); return }
       setShepherdId('')
       setSheepId('')
     })
@@ -41,7 +44,8 @@ export default function AdminShepherdManager({
 
   const handleRemove = (relId: string) => {
     startTransition(async () => {
-      await trackAction('removeShepherd', () => removeShepherd(relId))
+      const result = await trackAction('removeShepherd', () => removeShepherd(relId))
+      if (result.error) alert(result.error)
     })
   }
 

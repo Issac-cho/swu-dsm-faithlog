@@ -1,3 +1,8 @@
+import DashboardEditor from '@/app/app/admin/DashboardEditor'
+import { getDashboardLayout } from '@/lib/dashboard-layout-server'
+import { getCommunityModules } from '@/lib/community-modules-server'
+import { hasModule } from '@/lib/community-modules'
+import ModuleManager from '@/app/app/admin/ModuleManager'
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -39,12 +44,15 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
 
   if (!communityInfo) return <div className="p-4 text-center">공동체를 찾을 수 없습니다.</div>
 
+  const modules = await getCommunityModules(supabase, communityId)
+  const dashboardLayout = await getDashboardLayout(supabase, communityId)
+
   // Fetch cells
-  const { data: cells } = await supabase
+  const { data: cells } = hasModule(modules, 'cell') ? await supabase
     .from('cells')
     .select('*')
     .eq('community_id', communityId)
-    .order('created_at', { ascending: true })
+    .order('created_at', { ascending: true }) : { data: [] }
 
   // Fetch all members
   const { data: members } = await supabase
@@ -63,20 +71,21 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
   const memberIds = flatMembers.map(m => m.user_id)
   
   let relationships: any[] = []
-  if (memberIds.length > 0) {
+  if (hasModule(modules, 'shepherd') && memberIds.length > 0) {
     const { data } = await supabase
       .from('shepherd_relationships')
       .select('*')
       .in('shepherd_id', memberIds)
+    .eq('community_id', communityId)
     relationships = data || []
   }
 
   // Fetch talent policies
-  const { data: policies } = await supabase
+  const { data: policies } = hasModule(modules, 'talent') ? await supabase
     .from('talent_policies')
     .select('*')
     .eq('community_id', communityId)
-    .order('checklist_name', { ascending: true })
+    .order('checklist_name', { ascending: true }) : { data: [] }
 
   return (
     <div className="p-4 md:p-6 space-y-8 max-w-5xl mx-auto">
@@ -90,10 +99,14 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
         </div>
       </div>
 
+      <ModuleManager key={modules.join(',')} communityId={communityId} enabled={modules} />
+
+      <DashboardEditor key={JSON.stringify([modules, dashboardLayout])} communityId={communityId} modules={modules} initialLayout={dashboardLayout} />
+
       <CommunitySettings communityId={communityId} initialPassword={communityInfo.join_password || ''} />
 
       <div className="grid md:grid-cols-2 gap-6">
-        <Card>
+        {hasModule(modules, 'cell') && <Card>
           <CardHeader>
             <CardTitle>새 셀 추가</CardTitle>
           </CardHeader>
@@ -112,7 +125,7 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
               )}
             </div>
           </CardContent>
-        </Card>
+        </Card>}
 
         <Card className="md:col-span-2">
           <CardHeader>
@@ -124,7 +137,7 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
                 <TableRow>
                   <TableHead>이름</TableHead>
                   <TableHead>권한</TableHead>
-                  <TableHead>소속 셀</TableHead>
+                  {hasModule(modules, 'cell') && <TableHead>소속 셀</TableHead>}
                   <TableHead>관리 (강퇴)</TableHead>
                 </TableRow>
               </TableHeader>
@@ -142,13 +155,12 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
                         <TableCell>
                           {member.role === 'admin' ? '관리자' : member.role === 'sub_admin' ? '부관리자' : '일반 멤버'}
                         </TableCell>
-                    <TableCell>
+                    {hasModule(modules, 'cell') && <TableCell>
                       <CellAssigner
                         membershipId={member.id}
                         currentCellId={member.cell_id}
                         cells={cells || []}
-                      />
-                    </TableCell>
+                      /></TableCell>}
                       <TableCell className="space-x-1">
                         {member.role !== 'admin' && (
                           <ChangeRoleButton
@@ -169,9 +181,9 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
           </CardContent>
         </Card>
 
-        <AdminShepherdManager members={flatMembers} relationships={relationships} />
+        {hasModule(modules, 'shepherd') && <AdminShepherdManager communityId={communityId} members={flatMembers} relationships={relationships} />}
 
-        <TalentPolicyManager policies={policies || []} communityId={communityId} />
+        {hasModule(modules, 'talent') && <TalentPolicyManager policies={policies || []} communityId={communityId} />}
       </div>
     </div>
   )

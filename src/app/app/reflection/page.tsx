@@ -1,5 +1,4 @@
-import { createClient } from '@/utils/supabase/server'
-import { redirect } from 'next/navigation'
+import { requireCommunityModule } from '@/lib/community-modules-server'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { startOfWeek, format } from 'date-fns'
 import { formatInTimeZone } from 'date-fns-tz'
@@ -7,20 +6,7 @@ import ReflectionForm from './ReflectionForm'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 
 export default async function ReflectionPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) redirect('/login')
-
-  const { data: membership } = await supabase
-    .from('community_memberships')
-    .select('community_id')
-    .eq('user_id', user.id)
-    .single()
-
-  if (!membership) {
-    redirect('/app/community/join')
-  }
+  const { supabase, user, membership } = await requireCommunityModule('reflection')
 
   // Calculate current week's Sunday
   const today = new Date()

@@ -11,7 +11,7 @@ test('reward failures expose only approved messages and retain details in server
   const context = {
     exports: {},
     console: { error: (...args) => logs.push(args) },
-    require: name => name === 'next/cache' ? { revalidatePath() {} } : {
+    require: name => name === '@/lib/community-modules-server' ? { moduleActionError: async () => null } : name === 'next/cache' ? { revalidatePath() {} } : {
       createClient: async () => ({
         auth: { getUser: async () => ({ data: { user: { id: 'user' } } }) },
         rpc: async () => ({ error }),

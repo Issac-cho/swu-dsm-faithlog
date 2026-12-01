@@ -1,5 +1,7 @@
 'use server'
 
+import { moduleActionError } from '@/lib/community-modules-server'
+
 import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
 
@@ -11,6 +13,9 @@ export async function createCell(formData: FormData) {
   if (!name || !communityId) return { error: '이름과 공동체 ID가 필요합니다.' }
 
   const supabase = await createClient()
+  const moduleError = await moduleActionError(supabase, 'cell', communityId, true)
+  if (moduleError) return { error: moduleError }
+
 
   // Verify admin access
   const { data: { user } } = await supabase.auth.getUser()
@@ -34,6 +39,11 @@ export async function createCell(formData: FormData) {
 // Assign user to a cell
 export async function assignUserToCell(membershipId: string, cellId: string | null) {
   const supabase = await createClient()
+  const { data: resource } = await supabase.from('community_memberships').select('community_id').eq('id', membershipId).maybeSingle()
+  if (!resource) return { error: '대상을 찾을 수 없습니다.' }
+  const moduleError = await moduleActionError(supabase, 'cell', resource.community_id, true)
+  if (moduleError) return { error: moduleError }
+
   
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Unauthorized' }
@@ -64,9 +74,16 @@ export async function assignUserToCell(membershipId: string, cellId: string | nu
   return { success: true }
 }
 
-export async function assignShepherd(shepherdId: string, sheepId: string) {
+export async function assignShepherd(shepherdId: string, sheepId: string, communityId: string) {
   const supabase = await createClient()
+  const { data: memberships } = await supabase.from('community_memberships').select('community_id, user_id').in('user_id', [shepherdId, sheepId]).eq('community_id', communityId)
+  const shared = memberships?.filter(m => m.user_id === shepherdId).find(m => memberships.some(other => other.user_id === sheepId && other.community_id === m.community_id))
+  if (!shared || shepherdId === sheepId) return { error: '같은 공동체의 서로 다른 회원을 선택해주세요.' }
+  const moduleError = await moduleActionError(supabase, 'shepherd', shared.community_id, true)
+  if (moduleError) return { error: moduleError }
+
   const { error } = await supabase.from('shepherd_relationships').insert({
+    community_id: shared.community_id,
     shepherd_id: shepherdId,
     sheep_id: sheepId
   })
@@ -77,6 +94,11 @@ export async function assignShepherd(shepherdId: string, sheepId: string) {
 
 export async function removeShepherd(relId: string) {
   const supabase = await createClient()
+  const { data: resource } = await supabase.from('shepherd_relationships').select('community_id').eq('id', relId).maybeSingle()
+  if (!resource) return { error: '대상을 찾을 수 없습니다.' }
+  const moduleError = await moduleActionError(supabase, 'shepherd', resource.community_id, true)
+  if (moduleError) return { error: moduleError }
+
   const { error } = await supabase.from('shepherd_relationships').delete().eq('id', relId)
   if (error) return { error: error.message }
   revalidatePath('/', 'layout')
@@ -85,6 +107,11 @@ export async function removeShepherd(relId: string) {
 
 export async function updateTalentPolicy(policyId: string, amount: number) {
   const supabase = await createClient()
+  const { data: resource } = await supabase.from('talent_policies').select('community_id').eq('id', policyId).maybeSingle()
+  if (!resource) return { error: '대상을 찾을 수 없습니다.' }
+  const moduleError = await moduleActionError(supabase, 'talent', resource.community_id, true)
+  if (moduleError) return { error: moduleError }
+
   const { error } = await supabase.from('talent_policies').update({ talent_amount: amount }).eq('id', policyId)
   if (error) return { error: error.message }
   revalidatePath('/', 'layout')
@@ -153,6 +180,11 @@ export async function renameCell(cellId: string, newName: string) {
   if (!trimmed) return { error: '셀 이름을 입력해주세요.' }
 
   const supabase = await createClient()
+  const { data: resource } = await supabase.from('cells').select('community_id').eq('id', cellId).maybeSingle()
+  if (!resource) return { error: '대상을 찾을 수 없습니다.' }
+  const moduleError = await moduleActionError(supabase, 'cell', resource.community_id, true)
+  if (moduleError) return { error: moduleError }
+
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Unauthorized' }
 
@@ -175,6 +207,11 @@ export async function renameCell(cellId: string, newName: string) {
 // Delete a cell; the foreign key clears member assignments.
 export async function deleteCell(cellId: string) {
   const supabase = await createClient()
+  const { data: resource } = await supabase.from('cells').select('community_id').eq('id', cellId).maybeSingle()
+  if (!resource) return { error: '대상을 찾을 수 없습니다.' }
+  const moduleError = await moduleActionError(supabase, 'cell', resource.community_id, true)
+  if (moduleError) return { error: moduleError }
+
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Unauthorized' }
 
@@ -198,6 +235,9 @@ export async function deleteCell(cellId: string) {
 // Reset all talent transactions for a community (checklist records are preserved)
 export async function resetCommunityTalents(communityId: string) {
   const supabase = await createClient()
+  const moduleError = await moduleActionError(supabase, 'talent', communityId, true)
+  if (moduleError) return { error: moduleError }
+
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Unauthorized' }
 
@@ -223,6 +263,9 @@ export async function createBonusPolicy(
   bonusTitle: string
 ) {
   const supabase = await createClient()
+  const moduleError = await moduleActionError(supabase, 'talent', communityId, true)
+  if (moduleError) return { error: moduleError }
+
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Unauthorized' }
 
@@ -261,6 +304,9 @@ export async function createBonusPolicy(
 // Delete a bonus policy
 export async function deleteBonusPolicy(policyId: string, communityId: string) {
   const supabase = await createClient()
+  const moduleError = await moduleActionError(supabase, 'talent', communityId, true)
+  if (moduleError) return { error: moduleError }
+
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Unauthorized' }
 

@@ -1,3 +1,5 @@
+import { getCommunityModules } from '@/lib/community-modules-server'
+import { hasModule } from '@/lib/community-modules'
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
@@ -42,6 +44,8 @@ export default async function OperatorCommunityUsersPage({ params }: { params: P
     .eq('community_id', communityId)
     .order('created_at', { ascending: false })
 
+  const modules = await getCommunityModules(supabase, communityId)
+
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-4xl mx-auto">
       <div className="flex items-center gap-4 mb-4">
@@ -61,7 +65,7 @@ export default async function OperatorCommunityUsersPage({ params }: { params: P
               <TableRow>
                 <TableHead>이름</TableHead>
                 <TableHead>직책</TableHead>
-                <TableHead>소속 셀</TableHead>
+                {hasModule(modules, 'cell') && <TableHead>소속 셀</TableHead>}
                 <TableHead>가입일</TableHead>
                 <TableHead className="text-right">상세 조회</TableHead>
               </TableRow>
@@ -86,7 +90,7 @@ export default async function OperatorCommunityUsersPage({ params }: { params: P
                       <span className="text-muted-foreground text-sm">일반 멤버</span>
                     )}
                   </TableCell>
-                  <TableCell>{(member.cell as any)?.name || '-'}</TableCell>
+                  {hasModule(modules, 'cell') && <TableCell>{(member.cell as any)?.name || '-'}</TableCell>}
                   <TableCell className="text-muted-foreground text-sm">
                     {new Date(member.created_at).toLocaleDateString()}
                   </TableCell>
@@ -99,7 +103,7 @@ export default async function OperatorCommunityUsersPage({ params }: { params: P
                 )})}
               {members?.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={hasModule(modules, 'cell') ? 5 : 4} className="text-center py-8 text-muted-foreground">
                     유저가 없습니다.
                   </TableCell>
                 </TableRow>

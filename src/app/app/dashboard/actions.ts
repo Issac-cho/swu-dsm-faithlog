@@ -1,5 +1,7 @@
 'use server'
 
+import { moduleActionError } from '@/lib/community-modules-server'
+
 import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
 
@@ -8,6 +10,9 @@ export async function claimPerfectWeekBonus(weekStartStr: string) {
     return { error: '유효한 주간 날짜가 아닙니다.' }
   }
   const supabase = await createClient()
+  const moduleError = await moduleActionError(supabase, 'talent')
+  if (moduleError) return { error: moduleError }
+
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: '로그인이 필요합니다.' }
 
@@ -23,6 +28,8 @@ export async function claimPerfectWeekBonus(weekStartStr: string) {
       '유효한 수령 대상 주간이 아닙니다.',
       '소속 공동체를 찾을 수 없습니다.',
       '초기화 이전 주간의 보상은 수령할 수 없습니다.',
+      '달란트 기능 활성화 이전 주간의 보상은 수령할 수 없습니다.',
+      '공동체에서 이 기능의 사용을 중지했습니다.',
       '해당 주의 기본 항목을 모두 완료해야 보상을 받을 수 있습니다.',
     ]
     return { error: error.code === 'P0001' && messages.includes(error.message)

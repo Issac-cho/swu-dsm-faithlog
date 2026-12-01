@@ -1,3 +1,5 @@
+import { getCommunityModules } from '@/lib/community-modules-server'
+import { hasModule } from '@/lib/community-modules'
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -21,9 +23,11 @@ export default async function SettingsPage() {
   // Fetch membership
   const { data: membership } = await supabase
     .from('community_memberships')
-    .select('role, community:communities(name), cell:cells(name)')
+    .select('community_id, role, community:communities(name), cell:cells(name)')
     .eq('user_id', user.id)
-    .single()
+    .order('created_at', { ascending: false }).limit(1).maybeSingle()
+
+  const modules = membership ? await getCommunityModules(supabase, membership.community_id) : []
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-2xl mx-auto">
@@ -74,13 +78,13 @@ export default async function SettingsPage() {
                 </div>
               </div>
               
-              <div className="flex items-center gap-3 border p-3 rounded-xl">
+              {hasModule(modules, 'cell') && <div className="flex items-center gap-3 border p-3 rounded-xl">
                 <div className="w-6 h-6 flex items-center justify-center bg-primary/10 text-primary rounded-full font-bold text-xs">C</div>
                 <div>
                   <p className="text-xs text-muted-foreground font-semibold">소속 셀</p>
                   <p className="font-bold">{(membership.cell as any)?.name || '미배정'}</p>
                 </div>
-              </div>
+              </div>}
             </div>
           </CardContent>
         </Card>

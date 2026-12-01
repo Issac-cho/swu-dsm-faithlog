@@ -5,7 +5,7 @@ import { formatInTimeZone } from 'date-fns-tz'
 import { startOfWeek, format, addDays } from 'date-fns'
 import ClaimBonusButton from './ClaimBonusButton'
 
-export default async function WeeklyProgressCard({ userId, communityId }: { userId: string, communityId: string }) {
+export default async function WeeklyProgressCard({ userId, communityId, talentEnabled }: { userId: string, communityId: string, talentEnabled: boolean }) {
   const supabase = await createClient()
 
   // 1. Calculate current week progress
@@ -14,9 +14,14 @@ export default async function WeeklyProgressCard({ userId, communityId }: { user
   const currentWeekStartStr = format(weekStart, 'yyyy-MM-dd')
   const weekDaysStr = Array.from({ length: 7 }).map((_, i) => format(addDays(weekStart, i), 'yyyy-MM-dd'))
 
-  const { data: community } = await supabase.from('communities')
-    .select('talent_start_date').eq('id', communityId).single()
-  const eligibleWeek = (start: string) => !community?.talent_start_date || start >= community.talent_start_date
+  const { data: community } = talentEnabled ? await supabase.from('communities')
+    .select('talent_start_date').eq('id', communityId).single() : { data: null }
+  const { data: moduleSettings } = talentEnabled ? await supabase.from('community_modules')
+    .select('talent_enabled_at').eq('community_id', communityId).maybeSingle() : { data: null }
+  const enabledSince = moduleSettings?.talent_enabled_at
+    ? formatInTimeZone(new Date(moduleSettings.talent_enabled_at), 'Asia/Seoul', 'yyyy-MM-dd') : null
+  const eligibleWeek = (start: string) => (!community?.talent_start_date || start >= community.talent_start_date)
+    && (!enabledSince || start >= enabledSince)
   const todayStr = format(today, 'yyyy-MM-dd')
 
   const { data: allItems } = await supabase
@@ -37,7 +42,7 @@ export default async function WeeklyProgressCard({ userId, communityId }: { user
   const progress = calculateWeekProgress(allItems || [], weekRecords || [], weekDaysStr)
   
   // 2. Check if current week bonus is claimed
-  const { data: claimedCurrentWeek } = await supabase
+  const { data: claimedCurrentWeek } = talentEnabled ? await supabase
     .from('talent_transactions')
     .select('id')
     .eq('user_id', userId)
@@ -45,13 +50,13 @@ export default async function WeeklyProgressCard({ userId, communityId }: { user
     .eq('reason', 'PERFECT_WEEK_BONUS')
     .contains('metadata', { week_start: currentWeekStartStr })
     .is('deleted_at', null)
-    .maybeSingle()
+    .maybeSingle() : { data: null }
 
   // 3. Find ANY past unclaimed weeks (retroactive check support)
   // We look back up to 2 weeks (since max retroactive is 7 days, checking 2 weeks back is enough)
   const pastUnclaimedWeeks: string[] = []
   
-  for (let i = 1; i <= 2; i++) {
+  for (let i = 1; talentEnabled && i <= 2; i++) {
     const pastWeekStart = addDays(weekStart, -7 * i)
     const pastWeekStartStr = format(pastWeekStart, 'yyyy-MM-dd')
     const pastWeekDaysStr = Array.from({ length: 7 }).map((_, j) => format(addDays(pastWeekStart, j), 'yyyy-MM-dd'))
@@ -89,7 +94,7 @@ export default async function WeeklyProgressCard({ userId, communityId }: { user
   return (
     <Card className="flex flex-col">
       <CardHeader>
-        <CardTitle>주간 달성률 (올체크 도전!)</CardTitle>
+        <CardTitle>{talentEnabled ? '주간 달성률 (올체크 도전!)' : '주간 달성률'}</CardTitle>
         <CardDescription>{weekDaysStr[0]} ~ {weekDaysStr[6]}</CardDescription>
       </CardHeader>
       <CardContent className="flex-1 flex flex-col justify-between space-y-4">
@@ -118,17 +123,17 @@ export default async function WeeklyProgressCard({ userId, communityId }: { user
           </p>
         </div>
 
-        {progress.isPerfect && progress.total > 0 && !claimedCurrentWeek && eligibleWeek(currentWeekStartStr) && weekDaysStr[6] <= todayStr && (
+        {talentEnabled && progress.isPerfect && progress.total > 0 && !claimedCurrentWeek && eligibleWeek(currentWeekStartStr) && weekDaysStr[6] <= todayStr && (
           <ClaimBonusButton weekStart={currentWeekStartStr} />
         )}
         
-        {progress.isPerfect && progress.total > 0 && claimedCurrentWeek && (
+        {talentEnabled && progress.isPerfect && progress.total > 0 && claimedCurrentWeek && (
           <div className="text-center py-2 text-sm font-bold text-green-600 bg-green-50 rounded-md">
             🎉 이번 주 올체크 보상 수령 완료!
           </div>
         )}
         
-        {!progress.isPerfect && (
+        {talentEnabled && eligibleWeek(currentWeekStartStr) && !progress.isPerfect && (
           <div className="text-center py-2 text-sm text-muted-foreground bg-background rounded-md border">
             기본 항목을 일주일 모두 완료하면 보너스 달란트 지급!
           </div>

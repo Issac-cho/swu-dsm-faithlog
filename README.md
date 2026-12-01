@@ -34,3 +34,43 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+
+## 공동체 기능 모듈
+
+공동체 관리자의 `관리자 → 공동체 기능`에서 체크리스트, 다짐/평가, 달란트, 셀, 목양, 주소록을 선택합니다.
+
+- 기존 공동체는 처음 전환할 때 6개 모듈을 유지합니다. 새 공동체는 선택 모듈 없이 시작합니다.
+- 달란트는 체크리스트가 필요합니다. 체크리스트를 끄면 달란트도 함께 꺼집니다.
+- 셀·목양·주소록은 독립적으로 사용할 수 있습니다. 기록 조회는 체크리스트와 기존 조회 권한이 모두 필요하고, 셀 관계와 목양 관계를 통한 권한은 해당 모듈이 켜져 있을 때만 적용됩니다.
+- 홈의 셀 랭킹은 셀과 달란트가 모두 켜져야 표시합니다. 달란트를 꺼도 체크리스트 달성률과 통계는 사용할 수 있습니다.
+- 기능을 끄는 동작은 기록·메모·관계·달란트·보상 설정을 삭제하거나 초기화하지 않습니다. 다시 켜면 기존 데이터를 사용합니다.
+- 달란트 활성화 전 날짜의 체크와 활성화 전 시작한 주간은 새 보상 대상으로 소급하지 않습니다. 기존 달란트는 보존합니다.
+- 회원의 자진 탈퇴는 기존 동작대로 데이터를 보관 처리하며, 꺼진 모듈의 데이터도 DB 트리거에서 함께 처리합니다.
+
+### 운영 반영 순서
+
+기존 DB 스키마와 `fix_perfect_week_bonus_claim.sql` 등이 적용된 환경에서 `supabase/add_community_modules.sql`, `supabase/add_dashboard_layout.sql` 순서로 적용합니다. **구버전 앱이 운영 중인 DB에 모듈 SQL만 단독 적용하면 안 됩니다.** 구버전의 목양 연결 저장과 신규 공동체 생성은 새 DB 정책과 호환되지 않습니다. 별도 테스트 DB에서 먼저 검증하고, 운영 전환은 짧은 점검 시간에 SQL 적용과 새 버전 배포를 함께 진행합니다. 두 마이그레이션 모두 트랜잭션으로 실행되며 재실행해도 저장된 설정을 유지합니다. 과거 SQL 파일을 이후에 다시 적용하면 함수와 정책을 덮어쓸 수 있으므로 신규 마이그레이션을 마지막에 적용합니다.
+
+DB 설정 조회에 실패하면 기능을 임의로 허용하지 않습니다. 신규 앱을 DB 마이그레이션보다 먼저 배포하면 공동체 기능 설정 오류가 표시됩니다. 앱 코드만 이전 버전으로 되돌리면 모듈 설정과 불일치하므로, 운영 롤백 시에도 DB 정책과 앱을 함께 검토해야 합니다.
+
+### 검증
+
+- `node --test tests/*.test.cjs`: 기존 테스트와 64개 모듈 조합, 설정 입력 검증, 기능 중지 후 보상 요청 차단.
+- `npx tsc --noEmit`: 타입 검사.
+- `node node_modules/next/dist/bin/next build --webpack`: Webpack 프로덕션 빌드. 기본 빌드는 `npm run build`.
+- SQL 통합 검사는 운영 DB가 아닌 **새로운 로컬 테스트 DB**에서 `psql -v ON_ERROR_STOP=1 -f tests/modules-bootstrap.sql` 후 `psql -v ON_ERROR_STOP=1 -f tests/community-modules.sql`을 실행합니다. bootstrap은 테스트용 `auth` 스키마, 역할, 테이블을 생성합니다. 실제 PostgreSQL RLS·RPC 권한, 64개 기능 조합, 데이터 보존, 초기 생성, 재배포를 검증합니다.
+
+
+## 관리자 대시보드 편집
+
+`관리자 → 대시보드 편집`에서 카드 표시 여부를 선택하고 위로/아래로 이동한 뒤 배치 미리보기를 확인하고 저장합니다. 대시보드의 편집 링크로도 이동할 수 있습니다. 저장한 구성은 공동체 전체 회원에게 적용되며 카드 안의 기록과 수치는 각 회원의 데이터입니다. 운영자도 공동체 관리 화면에서 편집할 수 있습니다.
+
+- 편집 가능한 카드는 오늘의 체크리스트, 주간 달성률, 이번 주 다짐, 셀 랭킹, 우리 셀·목양·주소록 바로가기입니다.
+- 기본 구성은 기존 요약 카드 4개를 표시하고 바로가기 3개는 숨깁니다. 각 카드의 모듈 조건은 별도로 적용됩니다.
+- 표시 여부를 선택해 두어도 필요한 기능이 꺼져 있으면 표시하지 않습니다. 기능을 다시 켜면 보관된 표시 설정과 순서대로 복원합니다.
+- 카드를 모두 숨겨도 사용 중인 기능은 메뉴에서 접근할 수 있습니다. 카드 숨김은 기능 비활성화와 다릅니다.
+- 숨기거나 사용할 수 없는 카드의 요약 데이터는 대시보드에서 조회하지 않습니다.
+- 저장되지 않은 공동체는 기본 구성을 사용합니다. 읽기 권한은 해당 공동체 구성원에게, 저장 권한은 해당 공동체 관리자·부관리자 및 시스템 운영자에게만 부여합니다.
+
+추가 검증: `tests/dashboard-layout.test.cjs`는 카드 순서, 표시 여부, 64개 모듈 조합, 실제 대시보드 렌더링과 숨긴 카드의 조회 생략을 검증합니다. 새 로컬 테스트 DB에서 기존 `tests/modules-bootstrap.sql`을 실행한 뒤 `tests/dashboard-layout.sql`을 실행하면 DB 입력 검증·저장 권한·공동체 격리·설정 보존·재실행을 검사합니다.

@@ -1,5 +1,5 @@
-import { createClient } from '@/utils/supabase/server'
-import { redirect } from 'next/navigation'
+import { requireCommunityModule } from '@/lib/community-modules-server'
+import { hasModule } from '@/lib/community-modules'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import ChecklistItemComponent from '@/app/app/checklist/ChecklistItem'
 
@@ -10,15 +10,14 @@ export default async function SheepChecklistPage({
   params: Promise<{ sheepId: string }>
   searchParams: Promise<{ date?: string }>
 }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) redirect('/login')
+  const { supabase, user, membership, modules } = await requireCommunityModule('shepherd')
 
   const resolvedParams = await params
   const sheepId = resolvedParams.sheepId
   const resolvedSearchParams = await searchParams
   const date = resolvedSearchParams.date || new Date().toISOString().split('T')[0]
+
+  if (!hasModule(modules, 'checklist')) return <div className="p-4">공동체에서 체크리스트를 사용하지 않습니다.</div>
 
   // Verify shepherd relationship
   const { data: rel } = await supabase
@@ -26,6 +25,7 @@ export default async function SheepChecklistPage({
     .select('id')
     .eq('shepherd_id', user.id)
     .eq('sheep_id', sheepId)
+    .eq('community_id', membership.community_id)
     .single()
 
   if (!rel) {
@@ -44,6 +44,7 @@ export default async function SheepChecklistPage({
     .from('checklist_items')
     .select('*')
     .eq('user_id', sheepId)
+    .eq('community_id', membership.community_id)
     .eq('is_active', true)
     .order('sort_order', { ascending: true })
 

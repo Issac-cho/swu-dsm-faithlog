@@ -6,23 +6,9 @@ import { usePathname } from 'next/navigation'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Menu } from 'lucide-react'
 
-type NavItem = {
-  href: string
-  label: string
-}
+import { communityNav, type ModuleId } from '@/lib/community-modules'
 
-const navItems: NavItem[] = [
-  { href: '/app/dashboard', label: '대시보드' },
-  { href: '/app/checklist', label: '체크리스트' },
-  { href: '/app/history', label: '기록' },
-  { href: '/app/reflection', label: '다짐/평가' },
-  { href: '/app/cell', label: '우리 셀' },
-  { href: '/app/shepherd', label: '목양' },
-  { href: '/app/directory', label: '주소록' },
-  { href: '/app/settings', label: '내 정보' },
-]
-
-export default function MobileNav({ isAdmin, isOperator }: { isAdmin: boolean, isOperator?: boolean }) {
+export default function MobileNav({ isAdmin, isOperator, modules }: { isAdmin: boolean, isOperator?: boolean, modules: ModuleId[] }) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
 
@@ -38,7 +24,7 @@ export default function MobileNav({ isAdmin, isOperator }: { isAdmin: boolean, i
             <SheetTitle className="text-left text-2xl font-bold">메뉴</SheetTitle>
           </SheetHeader>
           <nav className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-4">
-            {navItems.map((item) => (
+            {communityNav(modules).map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

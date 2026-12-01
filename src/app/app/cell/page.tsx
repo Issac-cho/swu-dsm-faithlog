@@ -1,25 +1,18 @@
-import { createClient } from '@/utils/supabase/server'
-import { redirect } from 'next/navigation'
+import { requireCommunityModule } from '@/lib/community-modules-server'
+import { hasModule } from '@/lib/community-modules'
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import Link from 'next/link'
 import { formatInTimeZone } from 'date-fns-tz'
 
 export default async function CellPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) redirect('/login')
+  const { supabase, user, membership, modules } = await requireCommunityModule('cell')
 
   // Fetch my cell
-  const { data: membership } = await supabase
+  const { data: membershipDisplay } = await supabase
     .from('community_memberships')
     .select('cell_id, community_id, cell:cells(name)')
-    .eq('user_id', user.id)
+    .eq('id', membership.id)
     .single()
-
-  if (!membership) {
-    redirect('/app/community/join')
-  }
 
   const todayInKST = formatInTimeZone(new Date(), 'Asia/Seoul', 'yyyy-MM-dd')
   
@@ -35,7 +28,7 @@ export default async function CellPage() {
       
     members = data || []
 
-    if (members.length > 0) {
+    if (members.length > 0 && hasModule(modules, 'talent')) {
       const userIds = members.map(m => m.user_id)
       const { data: talents } = await supabase
         .from('talent_transactions')
@@ -57,10 +50,10 @@ export default async function CellPage() {
         <div>
           <h1 className="text-2xl font-bold">우리 셀</h1>
           <p className="text-muted-foreground">
-            {membership.cell_id ? `${(membership.cell as any)?.name} 식구들의 영성생활 기록을 확인합니다.` : '아직 소속된 셀이 없습니다.'}
+            {membership.cell_id ? `${(membershipDisplay?.cell as any)?.name} 식구들을 확인합니다.` : '아직 소속된 셀이 없습니다.'}
           </p>
         </div>
-        {membership.cell_id && (
+        {membership.cell_id && hasModule(modules, 'talent') && (
           <div className="text-right">
             <span className="text-sm text-muted-foreground">우리 셀 총 달란트</span>
             <div className="text-xl font-bold text-primary">{totalCellTalent.toLocaleString()} T</div>
@@ -88,15 +81,15 @@ export default async function CellPage() {
                         <span>{name}</span>
                         {member.user_id === user.id && <span className="text-sm font-normal text-muted-foreground ml-2">(나)</span>}
                       </CardTitle>
-                      <CardDescription className="mt-1">
+                      {hasModule(modules, 'checklist') && <CardDescription className="mt-1">
                         <Link href={`/app/history?userId=${member.user_id}&date=${todayInKST}`} className="text-primary hover:underline">
                           체크리스트 기록 보기
                         </Link>
-                      </CardDescription>
+                      </CardDescription>}
                     </div>
-                    <div className="text-lg font-bold text-primary bg-primary/10 px-3 py-1 rounded-full">
+                    {hasModule(modules, 'talent') && <div className="text-lg font-bold text-primary bg-primary/10 px-3 py-1 rounded-full">
                       {userTalent.toLocaleString()} T
-                    </div>
+                    </div>}
                   </CardHeader>
                 </Card>
               )

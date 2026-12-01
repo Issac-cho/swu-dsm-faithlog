@@ -1,34 +1,28 @@
-import { createClient } from '@/utils/supabase/server'
-import { redirect } from 'next/navigation'
+import type { ReactNode } from 'react'
+import { DASHBOARD_CARDS, visibleDashboardCards, type DashboardCardId } from '@/lib/dashboard-layout'
+import { getDashboardLayout } from '@/lib/dashboard-layout-server'
+import { getCommunityContext } from '@/lib/community-modules-server'
+import { hasModule } from '@/lib/community-modules'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { formatInTimeZone } from 'date-fns-tz'
-import { startOfWeek, format, addDays } from 'date-fns'
+import { startOfWeek, format } from 'date-fns'
 import WeeklyProgressCard from './WeeklyProgressCard'
 import { calculateDayProgress } from '@/utils/progress'
 
 export default async function DashboardPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  
-  if (!user) redirect('/login')
+  const { supabase, user, membership, modules } = await getCommunityContext()
+  const { data: community } = await supabase.from('communities').select('name').eq('id', membership.community_id).single()
 
-  const { data: membership } = await supabase
-    .from('community_memberships')
-    .select('id, community_id, role, community:communities(name)')
-    .eq('user_id', user.id)
-    .single()
-
-  if (!membership) {
-    redirect('/app/community/join')
-  }
+  const layout = await getDashboardLayout(supabase, membership.community_id)
+  const shown = visibleDashboardCards(layout, modules)
 
   const today = new Date()
   const todayInKST = formatInTimeZone(today, 'Asia/Seoul', 'yyyy-MM-dd')
   
   // Check for active bonus policy
-  const { data: activeBonus } = await supabase
+  const { data: activeBonus } = shown.includes('today') && hasModule(modules, 'talent') ? await supabase
     .from('talent_policies')
     .select('bonus_title, bonus_start_date, bonus_end_date')
     .eq('community_id', membership.community_id)
@@ -37,63 +31,54 @@ export default async function DashboardPage() {
     .gte('bonus_end_date', todayInKST)
     .order('created_at', { ascending: false })
     .limit(1)
-    .maybeSingle()
+    .maybeSingle() : { data: null }
   
   // 1. Fetch today's checklist stats
-  const { data: items } = await supabase
+  const { data: items } = shown.includes('today') ? await supabase
     .from('checklist_items')
     .select('id, type, is_active, created_at, updated_at, deleted_at')
     .eq('user_id', user.id)
-    .eq('community_id', membership.community_id)
+    .eq('community_id', membership.community_id) : { data: [] }
 
   const itemIds = items?.map(i => i.id) || []
 
-  const { data: todayRecords } = await supabase
+  const { data: todayRecords } = shown.includes('today') ? await supabase
     .from('checklist_records')
     .select('checklist_item_id, record_date, completed')
     .is('deleted_at', null)
     .eq('user_id', user.id)
     .in('checklist_item_id', itemIds.length > 0 ? itemIds : ['00000000-0000-0000-0000-000000000000'])
     .eq('record_date', todayInKST)
-    .eq('completed', true)
+    .eq('completed', true) : { data: [] }
 
   const { total: totalItems, completed: completedItems, percentage } = calculateDayProgress(items || [], todayRecords || [], todayInKST)
   const todayProgress = Math.round(percentage)
 
   // 2. Fetch Cell Rankings using the RPC function
-  let cellRankings = []
-  const { data: rankingData, error: rankingError } = await supabase.rpc('get_cell_talent_totals', {
+  let cellRankings: { cell_id: string; cell_name: string; total_talent: number }[] = []
+  const { data: rankingData, error: rankingError } = shown.includes('ranking') ? await supabase.rpc('get_cell_talent_totals', {
     p_community_id: membership.community_id
-  })
+  }) : { data: [], error: null }
   
   if (!rankingError && rankingData) {
     // Sort by total_talent descending
-    cellRankings = rankingData.sort((a: any, b: any) => b.total_talent - a.total_talent)
+    cellRankings = rankingData.sort((a: { total_talent: number }, b: { total_talent: number }) => b.total_talent - a.total_talent)
   }
 
   // 3. Fetch Weekly Reflection
   const weekStart = startOfWeek(today, { weekStartsOn: 0 })
   const weekStartStr = format(weekStart, 'yyyy-MM-dd')
-  const { data: reflection } = await supabase
+  const { data: reflection } = shown.includes('commitment') ? await supabase
     .from('weekly_reflections')
     .select('commitment')
     .eq('user_id', user.id)
     .eq('community_id', membership.community_id)
     .eq('week_start_date', weekStartStr)
     .is('deleted_at', null)
-    .single()
+    .single() : { data: null }
 
-  return (
-    <div className="p-4 md:p-6 space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold">대시보드</h1>
-        <p className="text-muted-foreground">{(membership.community as any)?.name} 공동체에서의 영성생활</p>
-      </div>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        
-        {/* 오늘의 체크리스트 요약 */}
-        <Card className={`flex flex-col relative overflow-hidden transition-all duration-300 ${activeBonus ? 'border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 shadow-md ring-1 ring-yellow-400/50' : ''}`}>
+  const cards: Partial<Record<DashboardCardId, ReactNode>> = {
+    today: (<Card className={`flex flex-col relative overflow-hidden transition-all duration-300 ${activeBonus ? 'border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 shadow-md ring-1 ring-yellow-400/50' : ''}`}>
           {activeBonus && (
             <div className="absolute top-0 right-0 bg-gradient-to-r from-yellow-400 to-yellow-600 text-yellow-950 text-xs font-bold px-3 py-1 rounded-bl-lg shadow-sm animate-pulse">
               보너스 기간!
@@ -134,12 +119,9 @@ export default async function DashboardPage() {
               <Button className="w-full">체크리스트 작성하기</Button>
             </Link>
           </CardContent>
-        </Card>
-
-        <WeeklyProgressCard userId={user.id} communityId={membership.community_id} />
-
-        {/* 이번 주 다짐 */}
-        <Card className="flex flex-col">
+        </Card>),
+    weekly: shown.includes('weekly') ? <WeeklyProgressCard userId={user.id} communityId={membership.community_id} talentEnabled={hasModule(modules, 'talent')} /> : null,
+    commitment: (<Card className="flex flex-col">
           <CardHeader>
             <CardTitle>이번 주 다짐</CardTitle>
             <CardDescription>잊지 말고 실천해보세요.</CardDescription>
@@ -156,10 +138,8 @@ export default async function DashboardPage() {
               <Button variant="outline" className="w-full">다짐/평가 보러가기</Button>
             </Link>
           </CardContent>
-        </Card>
-
-        {/* 셀 랭킹 (달란트) */}
-        <Card className="flex flex-col md:col-span-2 lg:col-span-1">
+        </Card>),
+    ranking: (<Card className="flex flex-col">
           <CardHeader>
             <CardTitle>공동체 셀 랭킹</CardTitle>
             <CardDescription>우리 셀의 달란트 현황입니다.</CardDescription>
@@ -169,7 +149,7 @@ export default async function DashboardPage() {
               <p className="text-sm text-muted-foreground">아직 랭킹 정보가 없습니다.</p>
             ) : (
               <ul className="space-y-4">
-                {cellRankings.map((cell: any, idx: number) => (
+                {cellRankings.map((cell, idx) => (
                   <li key={cell.cell_id} className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <span className={`font-bold w-5 text-center ${idx === 0 ? 'text-yellow-500' : idx === 1 ? 'text-slate-400' : idx === 2 ? 'text-amber-700' : 'text-muted-foreground'}`}>
@@ -185,7 +165,33 @@ export default async function DashboardPage() {
               </ul>
             )}
           </CardContent>
-        </Card>
+        </Card>),
+  }
+  const shortcuts = { cell: '/app/cell', shepherd: '/app/shepherd', directory: '/app/directory' } as const
+  for (const id of ['cell', 'shepherd', 'directory'] as const) {
+    const title = DASHBOARD_CARDS.find(card => card.id === id)!.title
+    cards[id] = <Card><CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+      <CardContent><Link href={shortcuts[id]} className="text-primary underline">이동하기</Link></CardContent></Card>
+  }
+  const isAdmin = ['admin', 'sub_admin'].includes(membership.role)
+
+  return (
+    <div className="p-4 md:p-6 space-y-8">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><h1 className="text-2xl font-bold">대시보드</h1>
+          <p className="text-muted-foreground">{community?.name} 공동체에서의 영성생활</p></div>
+        {isAdmin && <Link href="/app/admin#dashboard-editor" className="text-sm text-primary underline">대시보드 편집</Link>}
+      </div>
+      {modules.length === 0 ? <Card><CardHeader>
+        <CardTitle>아직 추가된 기능이 없습니다</CardTitle>
+        <CardDescription>{isAdmin ? '관리자 페이지에서 공동체가 사용할 기능을 선택하세요.' : '공동체 관리자가 기능을 추가하면 이곳에서 사용할 수 있습니다.'}</CardDescription>
+        {isAdmin && <Link href="/app/admin" className="text-primary underline">공동체 기능 설정하기</Link>}
+      </CardHeader></Card> : shown.length === 0 ? <Card><CardHeader>
+        <CardTitle>표시할 대시보드 카드가 없습니다</CardTitle>
+        <CardDescription>메뉴에서 공동체가 사용 중인 기능에 접근할 수 있습니다.</CardDescription>
+      </CardHeader></Card> : null}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {shown.map(id => <div key={id} className="grid">{cards[id]}</div>)}
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
-import { createClient } from '@/utils/supabase/server'
-import { redirect } from 'next/navigation'
+import { requireCommunityModule } from '@/lib/community-modules-server'
+import { hasModule } from '@/lib/community-modules'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import ChecklistItemComponent from './ChecklistItem'
 import CustomItemForm from './CustomItemForm'
@@ -12,10 +12,7 @@ export default async function ChecklistPage({
 }: {
   searchParams: Promise<{ date?: string }>
 }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) redirect('/login')
+  const { supabase, user, membership, modules } = await requireCommunityModule('checklist')
 
   const resolvedParams = await searchParams
   
@@ -39,18 +36,9 @@ export default async function ChecklistPage({
     : todayInKST
 
   // Get active membership
-  const { data: membership } = await supabase
-    .from('community_memberships')
-    .select('community_id')
-    .eq('user_id', user.id)
-    .single()
-
-  if (!membership) {
-    redirect('/app/community/join')
-  }
 
   // Check for active bonus policy on the selected date
-  const { data: activeBonus } = await supabase
+  const { data: activeBonus } = hasModule(modules, 'talent') ? await supabase
     .from('talent_policies')
     .select('bonus_title, bonus_start_date, bonus_end_date')
     .eq('community_id', membership.community_id)
@@ -59,7 +47,7 @@ export default async function ChecklistPage({
     .gte('bonus_end_date', date)
     .order('created_at', { ascending: false })
     .limit(1)
-    .maybeSingle()
+    .maybeSingle() : { data: null }
 
   // Get items
   const { data: items } = await supabase
@@ -108,7 +96,7 @@ export default async function ChecklistPage({
           <div className="flex justify-between items-start gap-2">
             <div>
               <CardTitle>{isToday ? '오늘의 기록' : `${date} 기록`}</CardTitle>
-              <CardDescription>매일의 신앙생활을 기록하고 달란트를 받으세요.</CardDescription>
+              <CardDescription>{hasModule(modules, 'talent') ? '매일의 신앙생활을 기록하고 달란트를 받으세요.' : '매일의 신앙생활을 기록하세요.'}</CardDescription>
             </div>
             {activeBonus && (
               <div className="text-right flex-shrink-0 mt-3 sm:mt-0 pr-1">

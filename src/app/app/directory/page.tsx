@@ -1,5 +1,5 @@
-import { createClient } from '@/utils/supabase/server'
-import { redirect } from 'next/navigation'
+import { requireCommunityModule } from '@/lib/community-modules-server'
+import { canViewMemberHistory, hasModule } from '@/lib/community-modules'
 import { Card, CardContent } from '@/components/ui/card'
 import { BookOpen } from 'lucide-react'
 import Link from 'next/link'
@@ -7,32 +7,25 @@ import Link from 'next/link'
 export const dynamic = 'force-dynamic'
 
 export default async function DirectoryPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) redirect('/login')
+  const { supabase, user, membership, modules } = await requireCommunityModule('directory')
 
   // Fetch my membership
-  const { data: membership } = await supabase
+  const { data: membershipDisplay } = await supabase
     .from('community_memberships')
     .select('community_id, role, cell_id, community:communities(name)')
-    .eq('user_id', user.id)
+    .eq('id', membership.id)
     .order('created_at', { ascending: false })
     .limit(1)
     .single()
 
-  if (!membership) {
-    redirect('/app/community/join')
-  }
-
   const isAdmin = membership.role === 'admin' || membership.role === 'sub_admin'
 
   // Fetch shepherd relationships for the current user
-  const { data: myRelationships } = await supabase
+  const { data: myRelationships } = hasModule(modules, 'shepherd') ? await supabase
     .from('shepherd_relationships')
     .select('shepherd_id, sheep_id')
     .eq('community_id', membership.community_id)
-    .or(`shepherd_id.eq.${user.id},sheep_id.eq.${user.id}`)
+    .or(`shepherd_id.eq.${user.id},sheep_id.eq.${user.id}`) : { data: [] }
 
   const allowedUserIds = new Set<string>()
   allowedUserIds.add(user.id)
@@ -50,7 +43,7 @@ export default async function DirectoryPage() {
 
   // Fetch talent totals per user — only for admin/sub_admin
   const talentMap = new Map<string, number>()
-  if (isAdmin) {
+  if (isAdmin && hasModule(modules, 'talent')) {
     const { data: totals, error: rpcError } = await supabase.rpc('get_community_member_talent_totals', {
       p_community_id: membership.community_id
     })
@@ -84,7 +77,7 @@ export default async function DirectoryPage() {
           주소록
         </h1>
         <p className="text-muted-foreground mt-1">
-          {(membership.community as any)?.name} 공동체에 소속된 모든 유저입니다.
+          {(membershipDisplay?.community as any)?.name} 공동체에 소속된 모든 유저입니다.
         </p>
       </div>
 
@@ -96,12 +89,9 @@ export default async function DirectoryPage() {
           const cellName = (member.cell as any)?.name
           const talent = talentMap.get(member.user_id) ?? 0
 
-          const canViewHistory = 
-            membership.role === 'admin' || 
-            membership.role === 'sub_admin' || 
-            member.user_id === user.id ||
-            (member.cell_id && member.cell_id === membership.cell_id) ||
-            allowedUserIds.has(member.user_id)
+          const canViewHistory = canViewMemberHistory(modules,
+            { userId: user.id, role: membership.role, cellId: membership.cell_id },
+            { userId: member.user_id, cellId: member.cell_id }, allowedUserIds.has(member.user_id))
 
           return (
             <Card key={member.user_id} className="overflow-hidden hover:shadow-md transition-shadow">
@@ -122,9 +112,9 @@ export default async function DirectoryPage() {
                         부관리자
                       </span>
                     )}
-                    <span>{cellName || '셀 미배정'}</span>
+                    {hasModule(modules, 'cell') && <span>{cellName || '셀 미배정'}</span>}
                   </div>
-                  {isAdmin && (
+                  {isAdmin && hasModule(modules, 'talent') && (
                     <div className="text-xs font-semibold text-yellow-600 mt-1">
                       💰 {talent} T
                     </div>

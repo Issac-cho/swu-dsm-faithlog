@@ -1,3 +1,8 @@
+import DashboardEditor from '@/app/app/admin/DashboardEditor'
+import { getDashboardLayout } from '@/lib/dashboard-layout-server'
+import { getCommunityModules } from '@/lib/community-modules-server'
+import { hasModule } from '@/lib/community-modules'
+import ModuleManager from '@/app/app/admin/ModuleManager'
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -49,12 +54,15 @@ export default async function AdminPage() {
   const communityName = communityInfo?.name || ''
   const joinPassword = communityInfo?.join_password || ''
 
+  const modules = await getCommunityModules(supabase, communityId)
+  const dashboardLayout = await getDashboardLayout(supabase, communityId)
+
   // Fetch cells
-  const { data: cells } = await supabase
+  const { data: cells } = hasModule(modules, 'cell') ? await supabase
     .from('cells')
     .select('*')
     .eq('community_id', communityId)
-    .order('created_at', { ascending: true })
+    .order('created_at', { ascending: true }) : { data: [] }
 
   // Fetch all members in this community
   const { data: members } = await supabase
@@ -73,17 +81,18 @@ export default async function AdminPage() {
 
   // Fetch shepherd relationships for this community
   const memberIds = flatMembers.map(m => m.user_id)
-  const { data: relationships } = await supabase
+  const { data: relationships } = hasModule(modules, 'shepherd') ? await supabase
     .from('shepherd_relationships')
     .select('*')
     .in('shepherd_id', memberIds)
+    .eq('community_id', communityId) : { data: [] }
 
   // Fetch talent policies
-  const { data: policies } = await supabase
+  const { data: policies } = hasModule(modules, 'talent') ? await supabase
     .from('talent_policies')
     .select('*')
     .eq('community_id', communityId)
-    .order('checklist_name', { ascending: true })
+    .order('checklist_name', { ascending: true }) : { data: [] }
 
   return (
     <div className="p-4 md:p-6 space-y-8">
@@ -92,10 +101,14 @@ export default async function AdminPage() {
         <p className="text-muted-foreground">{communityName} 공동체 관리</p>
       </div>
 
+      <ModuleManager key={modules.join(',')} communityId={communityId} enabled={modules} />
+
+      <DashboardEditor key={JSON.stringify([modules, dashboardLayout])} communityId={communityId} modules={modules} initialLayout={dashboardLayout} />
+
       <CommunitySettings communityId={communityId} initialPassword={joinPassword} />
 
       <div className="grid md:grid-cols-2 gap-6">
-        <Card>
+        {hasModule(modules, 'cell') && <Card>
           <CardHeader>
             <CardTitle>셀 추가</CardTitle>
           </CardHeader>
@@ -106,7 +119,7 @@ export default async function AdminPage() {
               <CellManager cells={cells || []} />
             </div>
           </CardContent>
-        </Card>
+        </Card>}
 
         <Card className="md:col-span-2">
           <CardHeader>
@@ -118,7 +131,7 @@ export default async function AdminPage() {
                 <TableRow>
                   <TableHead>이름</TableHead>
                   <TableHead>권한</TableHead>
-                  <TableHead>소속 셀</TableHead>
+                  {hasModule(modules, 'cell') && <TableHead>소속 셀</TableHead>}
 
                   <TableHead>관리</TableHead>
                 </TableRow>
@@ -141,13 +154,13 @@ export default async function AdminPage() {
                           <span className="font-semibold text-blue-600">부관리자</span>
                         ) : '일반 멤버'}
                       </TableCell>
-                      <TableCell>
+                      {hasModule(modules, 'cell') && <TableCell>
                         <CellAssigner
                           membershipId={member.id}
                           currentCellId={member.cell_id}
                           cells={cells || []}
                         />
-                      </TableCell>
+                      </TableCell>}
 
                       <TableCell className="space-x-1">
                         {myMembership.role === 'admin' && member.role !== 'admin' && (
@@ -171,12 +184,12 @@ export default async function AdminPage() {
           </CardContent>
         </Card>
 
-        <AdminShepherdManager members={flatMembers} relationships={relationships || []} />
+        {hasModule(modules, 'shepherd') && <AdminShepherdManager communityId={communityId} members={flatMembers} relationships={relationships || []} />}
 
-        <TalentPolicyManager policies={policies || []} communityId={communityId} />
+        {hasModule(modules, 'talent') && <TalentPolicyManager policies={policies || []} communityId={communityId} />}
 
         {/* 달란트 초기화 */}
-        <div className="md:col-span-2 border border-destructive/30 rounded-lg p-4 space-y-3">
+        {hasModule(modules, 'talent') && <div className="md:col-span-2 border border-destructive/30 rounded-lg p-4 space-y-3">
           <div>
             <h3 className="font-semibold text-sm">달란트 전체 초기화</h3>
             <p className="text-xs text-muted-foreground mt-1">
@@ -184,7 +197,7 @@ export default async function AdminPage() {
             </p>
           </div>
           <ResetTalentsButton communityId={communityId} />
-        </div>
+        </div>}
       </div>
     </div>
   )
