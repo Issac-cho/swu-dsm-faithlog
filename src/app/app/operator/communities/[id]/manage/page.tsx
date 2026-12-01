@@ -1,3 +1,6 @@
+import PrayerSettings from '@/app/app/admin/PrayerSettings'
+import CellManager from '@/app/app/admin/CellManager'
+import ResetTalentsButton from '@/app/app/admin/ResetTalentsButton'
 import DashboardEditor from '@/app/app/admin/DashboardEditor'
 import { getDashboardLayout } from '@/lib/dashboard-layout-server'
 import { getCommunityModules } from '@/lib/community-modules-server'
@@ -45,6 +48,10 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
   if (!communityInfo) return <div className="p-4 text-center">공동체를 찾을 수 없습니다.</div>
 
   const modules = await getCommunityModules(supabase, communityId)
+  const { data: prayerCampaigns, error: prayerError } = hasModule(modules, 'prayer')
+    ? await supabase.from('prayer_campaigns').select('*').eq('community_id', communityId).order('start_date', { ascending: false })
+    : { data: [], error: null }
+  if (prayerError) throw new Error('일천번제 설정을 불러오지 못했습니다. DB 마이그레이션을 확인해주세요.')
   const dashboardLayout = await getDashboardLayout(supabase, communityId)
 
   // Fetch cells
@@ -101,6 +108,8 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
 
       <ModuleManager key={modules.join(',')} communityId={communityId} enabled={modules} />
 
+      {hasModule(modules, 'prayer') && <PrayerSettings key={JSON.stringify(prayerCampaigns)} communityId={communityId} campaigns={prayerCampaigns || []} />}
+
       <DashboardEditor key={JSON.stringify([modules, dashboardLayout])} communityId={communityId} modules={modules} initialLayout={dashboardLayout} />
 
       <CommunitySettings communityId={communityId} initialPassword={communityInfo.join_password || ''} />
@@ -114,15 +123,7 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
             <CreateCellForm communityId={communityId} />
             <div className="mt-6 space-y-2">
               <h3 className="font-semibold text-sm text-muted-foreground">현재 셀 목록</h3>
-              {cells?.length === 0 ? (
-                <p className="text-sm">생성된 셀이 없습니다.</p>
-              ) : (
-                <ul className="list-disc list-inside text-sm">
-                  {cells?.map((cell) => (
-                    <li key={cell.id}>{cell.name}</li>
-                  ))}
-                </ul>
-              )}
+              <CellManager cells={cells || []} />
             </div>
           </CardContent>
         </Card>}
@@ -184,6 +185,16 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
         {hasModule(modules, 'shepherd') && <AdminShepherdManager communityId={communityId} members={flatMembers} relationships={relationships} />}
 
         {hasModule(modules, 'talent') && <TalentPolicyManager policies={policies || []} communityId={communityId} />}
+
+        {hasModule(modules, 'talent') && <div className="md:col-span-2 border border-destructive/30 rounded-lg p-4 space-y-3">
+          <div>
+            <h3 className="font-semibold text-sm">달란트 전체 초기화</h3>
+            <p className="text-xs text-muted-foreground mt-1">
+              공동체 전체 멤버의 달란트를 0으로 초기화합니다. 체크리스트 기록은 보존됩니다. 이 작업은 되돌릴 수 없습니다.
+            </p>
+          </div>
+          <ResetTalentsButton communityId={communityId} />
+        </div>}
       </div>
     </div>
   )

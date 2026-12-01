@@ -90,4 +90,21 @@ END $$;
 SELECT public.set_community_modules('00000000-0000-0000-0000-000000000001',ARRAY['checklist','prayer']);
 SELECT public.prayer_assert((SELECT community_minutes=50 FROM public.prayer_summary(:'campaign',
  (now() AT TIME ZONE 'Asia/Seoul')::date-30,(now() AT TIME ZONE 'Asia/Seoul')::date)),'disable preserves records');
+RESET ROLE;
+INSERT INTO public.system_operators(user_id) VALUES ('00000000-0000-0000-0000-000000000013');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000013',true);
+SELECT public.prayer_assert(NOT EXISTS(SELECT 1 FROM public.community_memberships WHERE user_id=auth.uid()),'operator is outside target community');
+SELECT public.set_community_modules('00000000-0000-0000-0000-000000000001',ARRAY['checklist','prayer','cell','talent']);
+SELECT public.save_prayer_campaign('00000000-0000-0000-0000-000000000001',
+ (now() AT TIME ZONE 'Asia/Seoul')::date-30,(now() AT TIME ZONE 'Asia/Seoul')::date,1200,:'campaign');
+SELECT public.prayer_assert((SELECT target_minutes=1200 FROM public.prayer_campaigns WHERE id=:'campaign'),'operator reads and updates prayer settings');
+SELECT public.prayer_assert(NOT EXISTS(SELECT 1 FROM public.prayer_records),'operator cannot read individual prayer durations');
+INSERT INTO public.cells(id,community_id,name) VALUES ('00000000-0000-0000-0000-000000000099','00000000-0000-0000-0000-000000000001','before');
+UPDATE public.cells SET name='after' WHERE id='00000000-0000-0000-0000-000000000099';
+SELECT public.prayer_assert((SELECT name='after' FROM public.cells WHERE id='00000000-0000-0000-0000-000000000099'),'operator renames cells');
+DELETE FROM public.cells WHERE id='00000000-0000-0000-0000-000000000099';
+SELECT public.prayer_assert(NOT EXISTS(SELECT 1 FROM public.cells WHERE id='00000000-0000-0000-0000-000000000099'),'operator deletes cells');
+SELECT public.reset_community_talents('00000000-0000-0000-0000-000000000001');
+SELECT public.prayer_assert(NOT EXISTS(SELECT 1 FROM public.talent_transactions WHERE community_id='00000000-0000-0000-0000-000000000001'),'operator resets community talents');
 ROLLBACK;

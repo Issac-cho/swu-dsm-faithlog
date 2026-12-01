@@ -170,7 +170,7 @@ export async function changeMemberRole(membershipId: string, newRole: string) {
   const { error } = await supabase.from('community_memberships').update({ role: newRole }).eq('id', membershipId);
   if (error) return { error: error.message };
   revalidatePath('/app/admin');
-  revalidatePath('/app/operator');
+  revalidatePath('/app/operator', 'layout');
   return { success: true };
 }
 
@@ -297,7 +297,7 @@ export async function createBonusPolicy(
 
   if (error) return { error: error.message }
 
-  revalidatePath('/app/admin')
+  revalidatePath('/app', 'layout')
   return { success: true }
 }
 
@@ -332,6 +332,6 @@ export async function deleteBonusPolicy(policyId: string, communityId: string) {
 
   if (error) return { error: error.message }
 
-  revalidatePath('/app/admin')
+  revalidatePath('/app', 'layout')
   return { success: true }
 }
