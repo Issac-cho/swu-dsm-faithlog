@@ -34,7 +34,24 @@ export default async function PrayerPage({ searchParams }: {
     <p>공동체 목표: {prayerTime(campaign.target_minutes)}</p>
     {summary && <div className="grid gap-4 sm:grid-cols-2">
       <Card><CardHeader><CardTitle>나의 누적 기도 시간</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{prayerTime(Number(summary.personal_minutes))}</CardContent></Card>
-      <Card><CardHeader><CardTitle>공동체 누적 기도 시간</CardTitle></CardHeader><CardContent className="space-y-2"><p className="text-2xl font-bold">{prayerTime(Number(summary.community_minutes))}</p><p>목표 대비 {percent.toFixed(1)}%</p><progress className="w-full" aria-label="공동체 목표 달성률" max={100} value={Math.min(percent, 100)} /></CardContent></Card>
+      <Card>
+        <CardHeader><CardTitle>공동체 누적 기도 시간</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-2xl font-bold">{prayerTime(Number(summary.community_minutes))}</p>
+          <div className="space-y-2">
+            <div className="flex justify-between gap-2 text-sm">
+              <span className="shrink-0">진행률</span>
+              <span className="text-right font-bold">{percent.toFixed(1)}% ({prayerTime(Number(summary.community_minutes))} / {prayerTime(campaign.target_minutes)})</span>
+            </div>
+            <div role="progressbar" aria-label="공동체 목표 달성률" aria-valuemin={0} aria-valuemax={100}
+              aria-valuenow={Math.min(percent, 100)} aria-valuetext={`목표 대비 ${percent.toFixed(1)}%`}
+              className="h-4 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-full bg-primary transition-all duration-500 ease-in-out motion-reduce:transition-none"
+                style={{ width: `${Math.min(percent, 100)}%` }} />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>}
     <Card><CardHeader><CardTitle>기간별 공동체 기도 시간</CardTitle></CardHeader><CardContent className="space-y-4">
       <form key={`${campaign.id}-${start}-${end}`} className="flex flex-wrap items-end gap-3">
@@ -46,6 +63,5 @@ export default async function PrayerPage({ searchParams }: {
       {!validRange ? <p role="alert">일천번제 기간 안에서 시작일과 종료일을 올바르게 선택해주세요.</p> : <p className="text-xl font-bold">{prayerTime(Number(summary?.range_minutes || 0))}</p>}
     </CardContent></Card>
     {today >= campaign.start_date ? <Link href={`/app/checklist?date=${today > campaign.end_date ? campaign.end_date : today}`} className="inline-block underline">체크리스트에서 기도 시간 기록하기</Link> : <p>시작일부터 기도 시간을 기록할 수 있습니다.</p>}
-    <p className="text-sm text-muted-foreground">종료 후에도 기간 내 과거 기록을 수정할 수 있습니다. 다른 구성원의 개인별 시간은 공개하지 않습니다.</p>
   </div>
 }
