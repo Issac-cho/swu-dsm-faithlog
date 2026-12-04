@@ -43,7 +43,10 @@ test('ingestion requires same origin and authentication, validates payload and t
     '@/lib/analytics/events': events,
     '@/utils/supabase/server': { createClient: async () => ({
       auth: { getUser: async () => ({ data: { user } }) },
-      from: () => ({ upsert: async data => { rows = data; return { error: null } } }),
+      from: table => {
+        assert.equal(table, 'usage_events')
+        return { insert: async data => { rows = data; return { error: null } } }
+      },
     }) },
   }, { Response, URL })
   const event = { id: '12345678-1234-1234-1234-123456789abc', name: 'page_view', page: '/app/checklist', detail: '' }

@@ -23,9 +23,10 @@ export async function POST(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return new Response(null, { status: 401 })
-  const { error } = await supabase.from('usage_events').upsert(events.map(e => ({
+  // Upsert checks SELECT policies too, but only operators may read usage events.
+  const { error } = await supabase.from('usage_events').insert(events.map(e => ({
     id: e.id, user_id: user.id, name: e.name, page: normalizePage(e.page), detail: e.detail,
-  })), { onConflict: 'id', ignoreDuplicates: true })
+  })))
   if (error) return new Response(null, { status: 503 })
   return new Response(null, { status: 204 })
 }
