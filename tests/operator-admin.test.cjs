@@ -43,6 +43,7 @@ function setup({ operator = true, enabled = modules.MODULES.map(m => m.id), pray
     },
   }
   const imports = {
+    '@/lib/community-theme-server': { getCommunityTheme: async () => ({ theme: 'pink', failed: false }) },
     '@/lib/notifications-server': { pushConfigured: () => false },
     '@/lib/community-modules': modules,
     '@/lib/community-modules-server': { getCommunityModules: async () => enabled },
@@ -54,7 +55,7 @@ function setup({ operator = true, enabled = modules.MODULES.map(m => m.id), pray
     '@/components/ui/card': Object.fromEntries(['Card', 'CardContent', 'CardHeader', 'CardTitle'].map(n => [n, 'div'])),
     '@/components/ui/table': Object.fromEntries(['Table', 'TableBody', 'TableCell', 'TableHead', 'TableHeader', 'TableRow'].map(n => [n, 'div'])),
   }
-  for (const name of ['NotificationSettings', 'PrayerSettings', 'CellManager', 'ResetTalentsButton', 'DashboardEditor', 'ModuleManager', 'CreateCellForm', 'CellAssigner', 'AdminShepherdManager', 'TalentPolicyManager', 'CommunitySettings', 'RemoveMemberButton', 'ChangeRoleButton']) {
+  for (const name of ['NotificationSettings', 'ThemeSettings', 'PrayerSettings', 'CellManager', 'ResetTalentsButton', 'DashboardEditor', 'ModuleManager', 'CreateCellForm', 'CellAssigner', 'AdminShepherdManager', 'TalentPolicyManager', 'CommunitySettings', 'RemoveMemberButton', 'ChangeRoleButton']) {
     const component = () => null
     components[name] = component
     imports[`@/app/app/admin/${name}`] = { default: component }

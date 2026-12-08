@@ -15,6 +15,7 @@ export type ActionError = {
 
 // Only exact, application-owned messages may cross the server boundary.
 const domainMessages: Record<string, readonly string[]> = {
+  updateCommunityTheme: ['관리자 권한이 없습니다.', '공동체를 찾을 수 없습니다.', '올바른 테마를 선택해주세요.'],
   createCommunityAction: ['로그인이 필요합니다.', '이미 소속된 공동체가 있습니다. 현재 소속을 확인해주세요.', '공동체 이름과 요청을 확인해주세요.', '이미 사용 중인 요청입니다. 현재 소속을 확인해주세요.'],
   toggleRecord: ['수정 가능한 기간이 아닙니다.', '공동체에서 이 기능의 사용을 중지했습니다.'],
   claimPerfectWeekBonus: ['로그인이 필요합니다.', '유효한 수령 대상 주간이 아닙니다.', '소속 공동체를 찾을 수 없습니다.', '초기화 이전 주간의 보상은 수령할 수 없습니다.', '달란트 기능 활성화 이전 주간의 보상은 수령할 수 없습니다.', '공동체에서 이 기능의 사용을 중지했습니다.', '해당 주의 기본 항목을 모두 완료해야 보상을 받을 수 있습니다.'],

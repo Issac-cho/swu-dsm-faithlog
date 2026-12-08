@@ -1,3 +1,5 @@
+import CommunityTheme from '@/components/CommunityTheme'
+import { getCommunityTheme } from '@/lib/community-theme-server'
 import { getCommunityModules } from '@/lib/community-modules-server'
 import { communityNav, hasModule } from '@/lib/community-modules'
 import { redirect } from 'next/navigation'
@@ -44,7 +46,12 @@ export default async function AppLayout({
   checkServerRead('community.layout-membership.read', membershipError)
   const modules = membership ? await getCommunityModules(supabase, membership.community_id) : []
 
+  const theme = membership ? await getCommunityTheme(supabase, membership.community_id) : { theme: 'pink' as const }
+
   return (
+    <>
+      <CommunityTheme key={membership?.community_id || 'none'}
+        communityId={membership?.community_id || null} initialTheme={theme.theme} />
     <div className="min-h-screen flex flex-col bg-background">
       <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background px-4 md:px-6">
         <div className="flex items-center gap-2 md:gap-4">
@@ -78,5 +85,6 @@ export default async function AppLayout({
         {children}
       </main>
     </div>
+    </>
   )
 }

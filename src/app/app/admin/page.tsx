@@ -1,3 +1,5 @@
+import ThemeSettings from '@/app/app/admin/ThemeSettings'
+import { getCommunityTheme } from '@/lib/community-theme-server'
 import { checkServerRead } from '@/lib/server-errors'
 import PrayerSettings from './PrayerSettings'
 import NotificationSettings from './NotificationSettings'
@@ -67,6 +69,7 @@ export default async function AdminPage() {
     ? await supabase.from('prayer_campaigns').select('*').eq('community_id', communityId).order('start_date', { ascending: false })
     : { data: [], error: null }
   checkServerRead('page.app.admin.prayerError', prayerError)
+  const theme = await getCommunityTheme(supabase, communityId)
   const dashboardLayout = await getDashboardLayout(supabase, communityId)
 
   // Fetch cells
@@ -112,6 +115,8 @@ export default async function AdminPage() {
         <h1 className="text-2xl font-bold">관리자 페이지</h1>
         <p className="text-muted-foreground">{communityName} 공동체 관리</p>
       </div>
+
+      <ThemeSettings key={communityId + String(theme.failed)} communityId={communityId} communityName={communityName} initialTheme={theme.theme} failed={theme.failed} />
 
       <ModuleManager key={modules.join(',')} communityId={communityId} enabled={modules} />
       <Card><CardHeader><CardTitle>공동체 공지 알림</CardTitle></CardHeader><CardContent>

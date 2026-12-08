@@ -49,6 +49,18 @@
 }
 
 :root {
+  --heatmap-0: #FFFFFF;
+  --heatmap-1: #FFF9FB;
+  --heatmap-2: #FFF3F7;
+  --heatmap-3: #FFEEF4;
+  --heatmap-4: #FDE1E9;
+  --heatmap-5: #FACDD9;
+  --heatmap-6: #F6B5C7;
+  --heatmap-7: #F29BB3;
+  --heatmap-8: #EE809F;
+  --heatmap-9: #EB6D94;
+  --heatmap-10: #E85D8C;
+
   --background: #FFEEF4;
   --foreground: #2d1b22;
   --card: #FFFFFF;
@@ -60,13 +72,13 @@
   --secondary: #fce7ef;
   --secondary-foreground: #AD365E;
   --muted: #fce7ef;
-  --muted-foreground: #8a6c76;
+  --muted-foreground: #70545F;
   --accent: #fce7ef;
   --accent-foreground: #AD365E;
   --destructive: oklch(0.577 0.245 27.325);
   --border: #f7d1e0;
-  --input: #f7d1e0;
-  --ring: #EE809F;
+  --input: #AD365E;
+  --ring: #AD365E;
   
   --chart-1: #EE809F;
   --chart-2: #f095af;

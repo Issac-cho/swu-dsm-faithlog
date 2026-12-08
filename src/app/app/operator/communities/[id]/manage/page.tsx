@@ -1,3 +1,5 @@
+import ThemeSettings from '@/app/app/admin/ThemeSettings'
+import { getCommunityTheme } from '@/lib/community-theme-server'
 import { checkServerRead } from '@/lib/server-errors'
 import PrayerSettings from '@/app/app/admin/PrayerSettings'
 import NotificationSettings from '@/app/app/admin/NotificationSettings'
@@ -59,6 +61,7 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
     ? await supabase.from('prayer_campaigns').select('*').eq('community_id', communityId).order('start_date', { ascending: false })
     : { data: [], error: null }
   checkServerRead('page.app.operator.communities.id.manage.prayerError', prayerError)
+  const theme = await getCommunityTheme(supabase, communityId)
   const dashboardLayout = await getDashboardLayout(supabase, communityId)
 
   // Fetch cells
@@ -112,6 +115,8 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
           <p className="text-destructive font-medium text-sm">운영자 권한으로 외부에서 공동체 설정을 직접 변경 중입니다.</p>
         </div>
       </div>
+
+      <ThemeSettings key={communityId + String(theme.failed)} communityId={communityId} communityName={communityInfo.name} initialTheme={theme.theme} failed={theme.failed} />
 
       <ModuleManager key={modules.join(',')} communityId={communityId} enabled={modules} />
       <Card><CardHeader><CardTitle>공동체 공지 알림</CardTitle></CardHeader><CardContent>
