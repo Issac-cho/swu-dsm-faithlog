@@ -113,6 +113,9 @@ export default async function AdminPage() {
       </div>
 
       <ModuleManager key={modules.join(',')} communityId={communityId} enabled={modules} />
+      <Card><CardHeader><CardTitle>공동체 공지 알림</CardTitle></CardHeader><CardContent>
+        <Link className="underline" href={`/app/notifications/manage?kind=community_announcement&community=${communityId}`}>공지 작성·즉시 발송·예약 관리</Link>
+      </CardContent></Card>
 
       {hasModule(modules, 'prayer') && <PrayerSettings key={JSON.stringify(prayerCampaigns)} communityId={communityId} campaigns={prayerCampaigns || []} />}
 

@@ -68,7 +68,7 @@ export default function NotificationPreferences({ community, active, initial }: 
           if (previous) await previous.unsubscribe()
           const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes })
           await api('register', subscription)
-          setRegistered(true); setMessage('현재 기기를 등록했습니다. 공동체 기도 수신도 켜주세요.')
+          setRegistered(true); setMessage('현재 기기를 등록했습니다. 받을 알림 종류의 수신도 켜주세요.')
         })
       }}>{registered ? '현재 기기 다시 등록' : '현재 기기 알림 허용·등록'}</Button>
       <Button variant="outline" disabled={pending || !registered} onClick={() => work(async () => {
@@ -92,7 +92,7 @@ export default function NotificationPreferences({ community, active, initial }: 
           setEnabled(next); setMessage(next ? '기도 알림 수신을 켰습니다. 등록된 기기로 받습니다.' : '모든 기기에서 이 공동체의 기도 알림 수신을 껐습니다.')
         })
       }} />공동체 기도 알림 받기 (계정의 모든 등록 기기)</label>
-      <p className="text-xs text-muted-foreground">오늘 기도 완료를 저장하면 남은 기도 알림은 생략됩니다. 개인 알림과 공동체 공지는 후속 업데이트에서 제공됩니다.</p>
+      <p className="text-xs text-muted-foreground">오늘 기도 완료를 저장하면 남은 기도 알림만 생략됩니다. 공지·개인·운영자 수신은 아래에서 따로 설정합니다.</p>
     </div>}
     <p role="status" className="text-sm whitespace-pre-wrap">{message}</p>
   </CardContent></Card>

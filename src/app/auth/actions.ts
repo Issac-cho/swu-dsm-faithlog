@@ -23,7 +23,7 @@ export async function login(formData: FormData) {
   await detachPushDevice()
   revalidatePath('/app/dashboard', 'layout')
   const next = formData.get('next')
-  redirect(typeof next === 'string' && /^\/app\/notifications\/open\?campaign=[0-9a-f-]{36}$/i.test(next) ? next : '/app/dashboard')
+  redirect(typeof next === 'string' && /^\/app\/notifications\/open\?(campaign|item)=[0-9a-f-]{36}$/i.test(next) ? next : '/app/dashboard')
 }
 
 export async function signup(formData: FormData) {

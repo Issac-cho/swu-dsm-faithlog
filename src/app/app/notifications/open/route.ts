@@ -6,10 +6,12 @@ import { NextResponse } from 'next/server'
 export async function GET(request: Request) {
   const url = new URL(request.url)
   const campaign = url.searchParams.get('campaign') || ''
-  if (!/^[0-9a-f-]{36}$/i.test(campaign)) return NextResponse.redirect(new URL('/app/dashboard', url))
+  const item = url.searchParams.get('item') || ''
+  if (!/^[0-9a-f-]{36}$/i.test(campaign || item)) return NextResponse.redirect(new URL('/app/dashboard', url))
   const db = await createClient()
   const { data: { user } } = await db.auth.getUser()
   if (!user) return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(url.pathname + url.search)}`, url))
+  if (item) return NextResponse.redirect(new URL(`/app/notifications/detail/${item}`, url))
   const { data: membership } = await db.from('community_memberships').select('community_id').eq('user_id', user.id)
     .order('created_at', { ascending: false }).limit(1).maybeSingle()
   const { data: record } = await db.from('prayer_campaigns').select('community_id').eq('id', campaign).maybeSingle()

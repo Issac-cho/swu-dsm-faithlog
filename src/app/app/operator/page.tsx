@@ -54,6 +54,7 @@ export default async function OperatorHomePage() {
         <ShieldAlert className="w-8 h-8 text-destructive" />
         <div>
           <h1 className="text-2xl font-bold text-destructive">시스템 운영자 대시보드</h1>
+          <Link href="/app/notifications/manage?kind=operator_announcement" className="mt-2 inline-block underline">전체 사용자·관리자·부관리자 알림 발송</Link>
           <p className="text-muted-foreground">모든 공동체와 유저 데이터를 열람하고 통제합니다.</p>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { createClient } from '@/utils/supabase/server'
 import { deviceKey, notificationAdmin, pushConfigured, sendPush, pushFailure } from '@/lib/notifications-server'
-import { validPushSubscription } from '@/lib/notifications'
+import { validPushSubscription, validNotificationMessage } from '@/lib/notifications'
 
 export const runtime = 'nodejs'
 
@@ -42,11 +42,12 @@ export async function POST(request: Request) {
     return Response.json(error ? { error: '기기 연결을 해제하지 못했습니다.' } : { success: true }, { status: error ? 503 : 200 })
   }
   if (body?.action === 'test') {
+    if (body.message !== undefined && !validNotificationMessage(body.message)) return Response.json({ error: '테스트 문구를 확인해주세요.' }, { status: 400 })
     const { data, error } = await db.from('push_devices').update({ test_after: new Date(Date.now() + 60000).toISOString() })
       .eq('device_key', key).eq('user_id', user.id).eq('active', true).lte('test_after', new Date().toISOString()).select('id,endpoint,keys').maybeSingle()
     if (error || !data) return Response.json({ error: '등록 상태를 확인하거나 1분 후 다시 시도해주세요.' }, { status: 429 })
     try {
-      await sendPush(data, { title: '알림 테스트 🔔', body: '이 알림이 보이면 준비가 되었어요!', url: '/app/settings', tag: 'faithlog-test' }, 60)
+      await sendPush(data, { title: body.message?.title || '알림 테스트 🔔', body: body.message?.body || '이 알림이 보이면 준비가 되었어요!', url: '/app/settings', tag: 'faithlog-test' }, 60)
       return Response.json({ success: true })
     } catch (e) {
       if (pushFailure(e).result === 'gone') await db.from('push_devices').update({ active: false }).eq('id', data.id)

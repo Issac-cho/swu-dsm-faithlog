@@ -15,20 +15,23 @@ export async function GET(request: Request) {
   const db = notificationAdmin()
   const { error } = await db.rpc('enqueue_prayer_notifications')
   if (error) return Response.json({ error: '알림 예약 작업 실패' }, { status: 503 })
+  const { error: itemError } = await db.rpc('enqueue_notification_items')
+  if (itemError) return Response.json({ error: '공지·개인 알림 예약 작업 실패' }, { status: 503 })
   const started = Date.now()
   let processed = 0
   let failed = false
   // Each lane claims one item immediately before sending; SQL locks coordinate overlapping cron requests.
-  await Promise.all(Array.from({ length: 5 }, async () => {
+  await Promise.all(['community_prayer', 'community_announcement', 'operator_announcement', 'personal', 'community_prayer'].map(async kind => {
     while (Date.now() - started < 40000) {
-      const { data: item, error } = await db.rpc('claim_notification_delivery')
+      const { data: item, error } = await db.rpc('claim_notification_type', { p_kind: kind })
       if (error) { failed = true; break }
       if (!item) break
       let outcome = { result: 'accepted', code: '' }
       try {
         await sendPush({ endpoint: item.endpoint, keys: item.keys }, {
-          title: item.title, body: item.body, url: notificationPath(item.campaign),
-          tag: `prayer-${item.round}`, expiresAt: item.expires_at,
+          title: item.item ? `${item.label} · ${item.title}` : item.title, body: item.body,
+          url: item.item ? `/app/notifications/open?item=${item.item}` : notificationPath(item.campaign),
+          tag: `notification-${item.round}`, expiresAt: item.expires_at,
         }, (Date.parse(item.expires_at) - Date.now()) / 1000, createHash('sha256').update(item.round).digest('base64url').slice(0, 32))
       } catch (e) { outcome = pushFailure(e) }
       const { error: finishError } = await db.rpc('finish_notification_delivery', {

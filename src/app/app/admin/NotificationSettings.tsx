@@ -27,7 +27,7 @@ export default function NotificationSettings({ communityId, initial, campaigns, 
   return <Card id="notifications"><CardHeader><CardTitle>알림 관리</CardTitle></CardHeader><CardContent className="space-y-4">
     {!ready && <p role="alert">서버 발송 설정이 필요합니다. 설정을 저장해도 서버 설정 전에는 발송되지 않습니다.</p>}
     {!active && <p>공동체 알림 사용이 중지되었습니다. 예약과 문구는 보관됩니다. 공동체 기능에서 알림을 켜면 이후 일정부터 재개합니다.</p>}
-    {!prayerActive && <p>기도 알림을 설정하려면 체크리스트와 일천번제를 켜주세요. 공동체 공지는 후속 업데이트에서 제공됩니다.</p>}
+    {!prayerActive && <p>기도 알림을 설정하려면 체크리스트와 일천번제를 켜주세요. 공동체 공지는 별도의 공지 알림 관리에서 사용할 수 있습니다.</p>}
     <form className="space-y-4" onSubmit={e => {
       e.preventDefault()
       startTransition(async () => {
