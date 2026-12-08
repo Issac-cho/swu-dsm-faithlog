@@ -4,6 +4,7 @@ import { cookies } from 'next/headers'
 import { createHash, randomBytes } from 'node:crypto'
 import * as webpush from 'web-push'
 import { validPushSubscription } from './notifications'
+import { failServerRead } from './server-errors'
 
 export function notificationAdmin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -35,7 +36,7 @@ export async function detachPushDevice(userId?: string) {
   let query = notificationAdmin().from('push_devices').delete().eq('device_key', key)
   if (userId) query = query.eq('user_id', userId)
   const { error } = await query
-  if (error) throw new Error('현재 기기의 알림 연결을 해제하지 못했습니다. 다시 시도해주세요.')
+  if (error) failServerRead('auth.device.detach', error)
 }
 
 export async function sendPush(subscription: unknown, payload: object, ttl: number, topic?: string) {

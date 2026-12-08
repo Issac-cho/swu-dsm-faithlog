@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { trackAction } from '@/lib/analytics/client'
 
 import { useTransition, useOptimistic, useState, useRef } from 'react'
@@ -33,8 +35,8 @@ export default function ChecklistItemComponent({ item, record, date }: {
     setSaved(false)
     startTransition(async () => {
       try {
-        const result = await trackAction('updateRecordMemo', () => updateRecordMemo(item.id, date, value), item.name === '통독' ? 'reading_memo_save' : 'application_memo_save')
-        if (result.error) { setMemoError('메모 저장에 실패했습니다. 입력 내용은 유지됩니다. 다시 시도해 주세요.'); return }
+        const result = await trackAction('updateRecordMemo', () => callAction(() => updateRecordMemo(item.id, date, value)), item.name === '통독' ? 'reading_memo_save' : 'application_memo_save')
+        if (result.error) { setMemoError(result.error); return }
         savedMemo.current = value
         setSaved(true)
       } catch {
@@ -50,8 +52,8 @@ export default function ChecklistItemComponent({ item, record, date }: {
     startTransition(async () => {
       setOptimisticCompleted(checked)
       try {
-        const result = await trackAction('toggleRecord', () => toggleRecord(item.id, date, checked), checked ? 'check_complete' : 'check_uncomplete')
-        if (result.error) { setCheckError('체크를 저장하지 못해 이전 상태로 돌아갔습니다. 다시 시도해 주세요.'); return }
+        const result = await trackAction('toggleRecord', () => callAction(() => toggleRecord(item.id, date, checked)), checked ? 'check_complete' : 'check_uncomplete')
+        if (result.error) { setCheckError(result.error); return }
         setSaved(true)
       } catch {
         setCheckError('체크를 저장하지 못해 이전 상태로 돌아갔습니다. 연결을 확인해 주세요.')
@@ -64,8 +66,8 @@ export default function ChecklistItemComponent({ item, record, date }: {
     setDeleteError('')
     startTransition(async () => {
       try {
-        const result = await trackAction('deleteCustomItem', () => deleteCustomItem(item.id))
-        if (result.error) setDeleteError('항목을 삭제하지 못했습니다. 다시 시도해 주세요.')
+        const result = await trackAction('deleteCustomItem', () => callAction(() => deleteCustomItem(item.id)))
+        if (result.error) setDeleteError(result.error)
       } catch {
         setDeleteError('연결을 확인하고 삭제를 다시 시도해 주세요.')
       }

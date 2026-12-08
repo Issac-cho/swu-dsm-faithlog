@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -11,6 +13,7 @@ import Link from 'next/link'
 export default function CreateCommunityClient() {
   const router = useRouter()
   const [name, setName] = useState('')
+  const [requestId] = useState(() => crypto.randomUUID())
   const [isPending, setIsPending] = useState(false)
   const [error, setError] = useState('')
 
@@ -19,7 +22,7 @@ export default function CreateCommunityClient() {
     if (!name.trim()) return
     setIsPending(true)
     setError('')
-    const res = await createCommunityAction(name.trim())
+    const res = await callAction(() => createCommunityAction(name.trim(), requestId))
     if (res.error) {
       setError(res.error)
       setIsPending(false)

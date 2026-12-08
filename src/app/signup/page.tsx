@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { useState } from 'react'
 import { signup } from '@/app/auth/actions'
 import { Button } from '@/components/ui/button'
@@ -15,7 +17,7 @@ export default function SignupPage() {
   async function handleSubmit(formData: FormData) {
     setIsPending(true)
     setError(null)
-    const result = await signup(formData)
+    const result = await callAction(() => signup(formData))
     if (result?.error) {
       setError(result.error)
       setIsPending(false)
@@ -29,7 +31,7 @@ export default function SignupPage() {
           <CardTitle>회원가입</CardTitle>
           <CardDescription>새로운 계정을 생성하여 시작하세요</CardDescription>
         </CardHeader>
-        <form action={handleSubmit}>
+        <form onSubmit={event => { event.preventDefault(); void handleSubmit(new FormData(event.currentTarget)) }}>
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="name">이름 (실명)</Label>

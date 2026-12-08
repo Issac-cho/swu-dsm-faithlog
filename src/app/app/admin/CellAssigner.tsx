@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { trackAction } from '@/lib/analytics/client'
 
 import { useTransition } from 'react'
@@ -29,7 +31,7 @@ export default function CellAssigner({
     startTransition(async () => {
       if (val === null) return;
       const cellId = val === 'none' ? null : val
-      await trackAction('assignUserToCell', () => assignUserToCell(membershipId, cellId))
+      await trackAction('assignUserToCell', () => callAction(() => assignUserToCell(membershipId, cellId)))
     })
   }
 

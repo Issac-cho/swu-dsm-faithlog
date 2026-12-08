@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
+const { actionErrors, clientAction } = require('./helpers/action-errors.cjs')
 
 function setup() {
   const slots = [], calls = []
@@ -22,6 +23,8 @@ function setup() {
     useTransition() { return [false, callback => { task = callback() }] },
   }
   const scope = { exports: {}, require(name) {
+    if (name === '@/lib/action-errors' || name === './action-errors') return actionErrors
+    if (name === '@/lib/client-action') return clientAction
     if (name === 'react') return hooks
     if (name === 'react/jsx-runtime') return require(name)
     if (name === '@/components/ui/checkbox') return { Checkbox: 'checkbox' }
@@ -30,6 +33,7 @@ function setup() {
     if (name === '@/lib/prayer') return { prayerMinutes: (h, m) => Number(h) * 60 + Number(m) }
     if (name === './actions') return { savePrayerRecord: async (...args) => {
       calls.push(args)
+      if (fail === 'transport') throw new Error('private transport error')
       return fail ? { error: '연결 오류' } : { success: true }
     } }
     throw new Error(name)
@@ -87,4 +91,17 @@ test('failed auto-save retains time and allows retry', async () => {
   await ui.flush()
   assert.ok(!elements(ui.render()).some(e => e.props?.role === 'alert'))
   assert.equal(ui.calls.length, 2)
+})
+
+test('lost save response retains edited prayer time and never retries automatically', async () => {
+  const ui = setup()
+  ui.setFail('transport')
+  input(ui.render(), '기도 분').props.onChange({ target: { value: '45' } })
+  ui.render().props.onBlur(blur(false))
+  await ui.flush()
+  assert.equal(input(ui.render(), '기도 분').props.value, '45')
+  assert.equal(ui.calls.length, 1)
+  const alert = elements(ui.render()).find(e => e.props?.role === 'alert')
+  assert.ok(alert)
+  assert.doesNotMatch(JSON.stringify(alert), /private transport error/)
 })

@@ -4,9 +4,12 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
+const { actionErrors, clientAction } = require('./helpers/action-errors.cjs')
 
 function load(file, imports) {
   const context = { exports: {}, require: name => {
+    if (name === '@/lib/action-errors' || name === './action-errors') return actionErrors
+    if (name === '@/lib/client-action') return clientAction
     if (name === 'react/jsx-runtime') return require(name)
     if (Object.hasOwn(imports, name)) return imports[name]
     throw new Error(`Unexpected import: ${name}`)
@@ -112,6 +115,7 @@ test('module admin guard permits an operator without membership, denies outsider
   const { moduleActionError } = load('src/lib/community-modules-server.ts', {
     'server-only': {}, react: { cache: fn => fn }, 'next/navigation': {},
     '@/utils/supabase/server': {}, './community-modules': modules,
+    './auth-server': {}, './server-errors': { checkServerRead: (_operation, error) => { if (error) throw error } },
   })
   for (const id of ['cell', 'talent', 'shepherd', 'prayer']) assert.equal(await moduleActionError(client, id, 'target', true), null)
   operator = false
@@ -126,7 +130,7 @@ test('bonus writes refresh operator pages as well as administrator pages', async
     auth: { getUser: async () => ({ data: { user: { id: 'operator' } } }) },
     from(table) {
       const query = new Proxy({}, { get: (_, key) => key === 'then'
-        ? resolve => resolve({ data: table === 'system_operators' ? { user_id: 'operator' } : null, error: null })
+        ? resolve => resolve({ data: table === 'system_operators' ? { user_id: 'operator' } : table === 'talent_policies' ? { id: 'policy' } : null, error: null })
         : () => query })
       return query
     },

@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { DASHBOARD_CARDS, cardAvailable, moveDashboardCard, visibleDashboardCards, type DashboardLayout } from '@/lib/dashboard-layout'
@@ -59,7 +61,7 @@ export default function DashboardEditor({ communityId, modules, initialLayout }:
       </section>
       <Button disabled={pending} onClick={() => startTransition(async () => {
         try {
-          const result = await updateDashboardLayout(communityId, layout)
+          const result = await callAction(() => updateDashboardLayout(communityId, layout))
           if (result.error) { setMessage(result.error); return }
           setMessage('대시보드 구성을 저장했습니다.')
           router.refresh()

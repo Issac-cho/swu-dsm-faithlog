@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { trackAction } from '@/lib/analytics/client'
 
 import { useState } from 'react'
@@ -28,13 +30,13 @@ export default function ChangeRoleButton({
 
     setLoading(true)
     try {
-      const res = await trackAction('changeMemberRole', () => changeMemberRole(membershipId, newRole))
+      const res = await trackAction('changeMemberRole', () => callAction(() => changeMemberRole(membershipId, newRole)))
       if (res?.error) {
         alert(res.error)
       } else {
         router.refresh()
       }
-    } catch (e: any) {
+    } catch {
       alert('오류가 발생했습니다.')
     } finally {
       setLoading(false)

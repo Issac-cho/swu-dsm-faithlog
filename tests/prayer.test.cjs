@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
+const { actionErrors, clientAction } = require('./helpers/action-errors.cjs')
 const context = { exports: {} }
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/prayer.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
@@ -31,6 +32,8 @@ test('prayer actions reject malformed input and refresh totals only after succes
   let fail = false
   const writes = [], refreshed = []
   const scope = { exports: {}, require(name) {
+    if (name === '@/lib/action-errors' || name === './action-errors') return actionErrors
+    if (name === '@/lib/client-action') return clientAction
     if (name === '@/lib/prayer') return context.exports
     if (name === 'next/cache') return { revalidatePath: (...args) => refreshed.push(args) }
     if (name === '@/utils/supabase/server') return { createClient: async () => ({ rpc: async (...args) => {

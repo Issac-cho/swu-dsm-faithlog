@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { trackAction } from '@/lib/analytics/client'
 
 import { useState, useTransition } from 'react'
@@ -14,7 +16,7 @@ export default function ClaimBonusButton({ weekStart }: { weekStart: string }) {
   const handleClaim = () => {
     startTransition(async () => {
       try {
-        const result = await trackAction('claimPerfectWeekBonus', () => claimPerfectWeekBonus(weekStart))
+        const result = await trackAction('claimPerfectWeekBonus', () => callAction(() => claimPerfectWeekBonus(weekStart)))
         if (result.success) {
           setClaimed(true)
         } else {

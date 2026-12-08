@@ -1,77 +1,79 @@
 'use server'
 
+import { actionFailure, expectedActionError, isSignedOutError } from '@/lib/action-errors'
+
 import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
 
 export async function searchCommunities(query: string) {
-  if (!query || query.trim() === '') return []
-  const supabase = await createClient()
-  const { data } = await supabase
-    .from('communities')
-    .select('id, name')
-    .ilike('name', `%${query}%`)
-    .limit(20)
-  return data || []
+  try {
+    if (!query || query.trim() === '') return { error: undefined, data: [] }
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from('communities')
+      .select('id, name')
+      .ilike('name', `%${query}%`)
+      .limit(20)
+    if (error) return actionFailure('searchCommunities', error)
+    return { error: undefined, data: data || [] }
+  } catch (error) {
+    return actionFailure('searchCommunities', error)
+  }
 }
 
 export async function joinCommunityAction(communityId: string, passwordInput?: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  
-  if (!user) return { error: 'Unauthorized' }
+  try {
+    const supabase = await createClient()
+    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    if (authError && !isSignedOutError(authError)) return actionFailure('joinCommunityAction.preflight.auth', authError)
 
-  // Check password
-  const { data: community } = await supabase
-    .from('communities')
-    .select('join_password')
-    .eq('id', communityId)
-    .single()
+    if (!user) return expectedActionError('Unauthorized')
 
-  if (!community) return { error: '커뮤니티를 찾을 수 없습니다.' }
+    // Check password
+    const { data: community, error: communityError } = await supabase
+      .from('communities')
+      .select('join_password')
+      .eq('id', communityId)
+      .maybeSingle()
+    if (communityError) return actionFailure('joinCommunityAction.preflight.communities', communityError)
 
-  if (community.join_password && community.join_password !== passwordInput) {
-    return { error: '비밀번호가 일치하지 않습니다.' }
+    if (!community) return expectedActionError('커뮤니티를 찾을 수 없습니다.')
+
+    if (community.join_password && community.join_password !== passwordInput) {
+      return expectedActionError('비밀번호가 일치하지 않습니다.')
+    }
+
+    const { error } = await supabase.from('community_memberships').insert({
+      community_id: communityId,
+      user_id: user.id,
+      role: 'member'
+    })
+
+    if (error) return actionFailure('joinCommunityAction', error)
+
+    revalidatePath('/app')
+    return { error: undefined, success: true }
+  } catch (error) {
+    return actionFailure('joinCommunityAction', error)
   }
-
-  const { error } = await supabase.from('community_memberships').insert({
-    community_id: communityId,
-    user_id: user.id,
-    role: 'member'
-  })
-
-  if (error) {
-    if (error.code === '23505') return { error: '이미 가입되어 있습니다.' }
-    return { error: error.message }
-  }
-
-  revalidatePath('/app')
-  return { success: true }
 }
 
-export async function createCommunityAction(name: string) {
-  if (!name) return { error: '이름을 입력해주세요.' }
-  
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  
-  if (!user) return { error: 'Unauthorized' }
+export async function createCommunityAction(name: string, requestId: string) {
+  try {
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 100 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) return expectedActionError('공동체 이름과 요청을 확인해주세요.')
 
-  const { data: community, error: createError } = await supabase
-    .from('communities')
-    .insert({ name })
-    .select()
-    .single()
+    const supabase = await createClient()
+    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    if (authError && !isSignedOutError(authError)) return actionFailure('createCommunityAction.preflight.auth', authError)
 
-  if (createError || !community) return { error: createError?.message || '생성 실패' }
+    if (!user) return expectedActionError('Unauthorized')
 
-  const { error: memberError } = await supabase.from('community_memberships').insert({
-    community_id: community.id,
-    user_id: user.id,
-    role: 'admin',
-  })
+    const { error } = await supabase.rpc('create_community_with_admin', { p_id: requestId, p_name: name.trim() })
+    if (error) return actionFailure('createCommunityAction', error)
 
-  if (memberError) return { error: memberError.message }
-
-  revalidatePath('/app')
-  return { success: true }
+    revalidatePath('/app')
+    return { error: undefined, success: true }
+  } catch (error) {
+    return actionFailure('createCommunityAction', error)
+  }
 }

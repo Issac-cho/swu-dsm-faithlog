@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -40,14 +42,14 @@ function Composer({ kind, community, label, initial, active, onSaved }: {
   async function save(intent: NotificationInput['mode']) {
     const value = input(intent)
     if (!validNotificationInput(value)) { setStatus('제목 40자·본문 160자 이내로 작성하고 날짜·시각을 확인해주세요.'); return }
-    const result = await saveNotificationItem(value)
+    const result = await callAction(() => saveNotificationItem(value))
     if (result.error) { setStatus(result.error); return }
     setPreview(null); onSaved(); router.refresh()
   }
   return <Card><CardHeader><CardTitle>{initial ? '알림 수정' : kind === 'personal' ? '개인 알림 만들기' : '새 공지 작성'}</CardTitle></CardHeader><CardContent>
     <form className="space-y-4" onSubmit={e => { e.preventDefault(); work(async () => {
       if (!validNotificationInput(input(mode))) { setStatus('제목 40자·본문 160자 이내로 작성하고 날짜·시각을 확인해주세요.'); return }
-      const result = await previewNotificationAudience(kind, community, audience)
+      const result = await callAction(() => previewNotificationAudience(kind, community, audience))
       if (result.error) { setStatus(result.error); return }
       setPreview(result.data!)
     }) }}>
@@ -140,7 +142,7 @@ export default function NotificationManager({ kind, community, label, active, it
     <Dialog open={control !== null} onOpenChange={open => { if (!pending && !open) setControl(null) }}><DialogContent><DialogHeader><DialogTitle>{control?.title}</DialogTitle><DialogDescription>이미 푸시 서비스에 접수한 알림은 취소할 수 없습니다. 중지 기간의 지난 회차는 다시 보내지 않습니다.</DialogDescription></DialogHeader>
       <div className="flex justify-end gap-2"><Button variant="outline" disabled={pending} onClick={() => setControl(null)}>돌아가기</Button><Button disabled={pending} onClick={() => startTransition(async () => {
         if (!control) return
-        try { const result = await controlNotificationItem(control.id, control.action); if (result.error) { setStatus(result.error); return }
+        try { const result = await callAction(() => controlNotificationItem(control.id, control.action)); if (result.error) { setStatus(result.error); return }
           setControl(null); setStatus('변경했습니다.'); if (editing?.id === control.id) setEditing(null); router.refresh()
         } catch { setStatus('변경하지 못했습니다. 다시 시도해주세요.') }
       })}>확인</Button></div><p role="status" className="text-sm">{status}</p>

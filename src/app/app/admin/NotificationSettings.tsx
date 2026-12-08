@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { DEFAULT_PRAYER_MESSAGES, PRAYER_INTERVAL_HOURS, prayerNotificationTimes, type StoredPrayerNotification } from '@/lib/notifications'
@@ -33,7 +35,7 @@ export default function NotificationSettings({ communityId, initial, campaigns, 
       startTransition(async () => {
         setStatus('')
         try {
-          const result = await savePrayerNotification({ community_id: communityId, campaign_id: campaign, start_time: startTime, interval_hours: intervalHours, messages, enabled })
+          const result = await callAction(() => savePrayerNotification({ community_id: communityId, campaign_id: campaign, start_time: startTime, interval_hours: intervalHours, messages, enabled }))
           if (result.error) { setStatus(result.error); return }
           setStatus('알림 설정을 저장했습니다. 지난 시각의 알림은 발송하지 않습니다.')
           router.refresh()

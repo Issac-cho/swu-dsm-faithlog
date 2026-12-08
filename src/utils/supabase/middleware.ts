@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { readAuthUser } from '@/lib/auth-server'
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -16,7 +17,7 @@ export async function updateSession(request: NextRequest) {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({
             request,
           })
@@ -29,7 +30,9 @@ export async function updateSession(request: NextRequest) {
   )
 
   // This will refresh session if expired
-  await supabase.auth.getUser()
+  // Log refresh failures here, but let the page read surface its recoverable error UI.
+  // Throwing in middleware bypasses the App Router error boundaries.
+  try { await readAuthUser(supabase) } catch { /* The server read has already logged its reference. */ }
 
   return supabaseResponse
 }

@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { type PrayerCampaign } from '@/lib/prayer'
@@ -24,7 +26,7 @@ export default function PrayerSettings({ communityId, campaigns }: { communityId
       startTransition(async () => {
         setMessage('')
         try {
-          const result = await savePrayerCampaign(communityId, id || null, start, end, hours)
+          const result = await callAction(() => savePrayerCampaign(communityId, id || null, start, end, hours))
           if (result.error) { setMessage(result.error); return }
           setMessage('일천번제 설정을 저장했습니다.')
           router.refresh()

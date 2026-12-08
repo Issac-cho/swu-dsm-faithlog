@@ -1,3 +1,5 @@
+import ReadFailureCard from '@/components/ReadFailureCard'
+import { logServerFailure, checkServerRead } from '@/lib/server-errors'
 import type { ReactNode } from 'react'
 import { DASHBOARD_CARDS, visibleDashboardCards, type DashboardCardId } from '@/lib/dashboard-layout'
 import { getDashboardLayout } from '@/lib/dashboard-layout-server'
@@ -13,16 +15,21 @@ import { calculateDayProgress } from '@/utils/progress'
 
 export default async function DashboardPage() {
   const { supabase, user, membership, modules } = await getCommunityContext()
-  const { data: community } = await supabase.from('communities').select('name').eq('id', membership.community_id).single()
+  const { data: community, error: communityError } = await supabase.from('communities').select('name').eq('id', membership.community_id).single()
+  checkServerRead('community.name.read', communityError)
 
   const layout = await getDashboardLayout(supabase, membership.community_id)
   const shown = visibleDashboardCards(layout, modules)
+  const failures: Partial<Record<DashboardCardId, string>> = {}
+  const cardFailure = (card: DashboardCardId, operation: string, error: unknown) => {
+    if (error) failures[card] = logServerFailure(operation, error)
+  }
 
   const today = new Date()
   const todayInKST = formatInTimeZone(today, 'Asia/Seoul', 'yyyy-MM-dd')
   
   // Check for active bonus policy
-  const { data: activeBonus } = shown.includes('today') && hasModule(modules, 'talent') ? await supabase
+  const { data: activeBonus, error: bonusError } = shown.includes('today') && hasModule(modules, 'talent') ? await supabase
     .from('talent_policies')
     .select('bonus_title, bonus_start_date, bonus_end_date')
     .eq('community_id', membership.community_id)
@@ -31,25 +38,28 @@ export default async function DashboardPage() {
     .gte('bonus_end_date', todayInKST)
     .order('created_at', { ascending: false })
     .limit(1)
-    .maybeSingle() : { data: null }
+    .maybeSingle() : { data: null, error: null }
+  cardFailure('today', 'dashboard.bonus.read', bonusError)
   
   // 1. Fetch today's checklist stats
-  const { data: items } = shown.includes('today') ? await supabase
+  const { data: items, error: itemsError } = shown.includes('today') ? await supabase
     .from('checklist_items')
     .select('id, type, is_active, created_at, updated_at, deleted_at')
     .eq('user_id', user.id)
-    .eq('community_id', membership.community_id) : { data: [] }
+    .eq('community_id', membership.community_id) : { data: [], error: null }
+  cardFailure('today', 'dashboard.items.read', itemsError)
 
   const itemIds = items?.map(i => i.id) || []
 
-  const { data: todayRecords } = shown.includes('today') ? await supabase
+  const { data: todayRecords, error: recordsError } = shown.includes('today') ? await supabase
     .from('checklist_records')
     .select('checklist_item_id, record_date, completed')
     .is('deleted_at', null)
     .eq('user_id', user.id)
     .in('checklist_item_id', itemIds.length > 0 ? itemIds : ['00000000-0000-0000-0000-000000000000'])
     .eq('record_date', todayInKST)
-    .eq('completed', true) : { data: [] }
+    .eq('completed', true) : { data: [], error: null }
+  cardFailure('today', 'dashboard.records.read', recordsError)
 
   const { total: totalItems, completed: completedItems, percentage } = calculateDayProgress(items || [], todayRecords || [], todayInKST)
   const todayProgress = Math.round(percentage)
@@ -60,6 +70,7 @@ export default async function DashboardPage() {
     p_community_id: membership.community_id
   }) : { data: [], error: null }
   
+  cardFailure('ranking', 'dashboard.ranking.read', rankingError)
   if (!rankingError && rankingData) {
     // Sort by total_talent descending
     cellRankings = rankingData.sort((a: { total_talent: number }, b: { total_talent: number }) => b.total_talent - a.total_talent)
@@ -68,14 +79,15 @@ export default async function DashboardPage() {
   // 3. Fetch Weekly Reflection
   const weekStart = startOfWeek(today, { weekStartsOn: 0 })
   const weekStartStr = format(weekStart, 'yyyy-MM-dd')
-  const { data: reflection } = shown.includes('commitment') ? await supabase
+  const { data: reflection, error: reflectionError } = shown.includes('commitment') ? await supabase
     .from('weekly_reflections')
     .select('commitment')
     .eq('user_id', user.id)
     .eq('community_id', membership.community_id)
     .eq('week_start_date', weekStartStr)
     .is('deleted_at', null)
-    .single() : { data: null }
+    .maybeSingle() : { data: null, error: null }
+  cardFailure('commitment', 'dashboard.reflection.read', reflectionError)
 
   const cards: Partial<Record<DashboardCardId, ReactNode>> = {
     today: (<Card className={`flex flex-col relative overflow-hidden transition-all duration-300 ${activeBonus ? 'border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 shadow-md ring-1 ring-yellow-400/50' : ''}`}>
@@ -166,6 +178,10 @@ export default async function DashboardPage() {
             )}
           </CardContent>
         </Card>),
+  }
+  for (const id of ['today', 'ranking', 'commitment'] as const) {
+    const reference = failures[id]
+    if (reference) cards[id] = <ReadFailureCard title={DASHBOARD_CARDS.find(card => card.id === id)!.title} reference={reference} />
   }
   const shortcuts = { cell: '/app/cell', shepherd: '/app/shepherd', directory: '/app/directory' } as const
   for (const id of ['cell', 'shepherd', 'directory'] as const) {

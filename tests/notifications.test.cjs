@@ -4,9 +4,12 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
+const { actionErrors, clientAction } = require('./helpers/action-errors.cjs')
 
 function load(file, imports = {}, globals = {}) {
   const context = { exports: {}, require: name => {
+    if (name === '@/lib/action-errors' || name === './action-errors') return actionErrors
+    if (name === '@/lib/client-action') return clientAction
     if (Object.hasOwn(imports, name)) return imports[name]
     throw new Error(`Unexpected import ${name}`)
   }, URL, Intl, Response, ...globals }

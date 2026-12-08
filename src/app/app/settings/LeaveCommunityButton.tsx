@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { trackAction } from '@/lib/analytics/client'
 
 import { Button } from '@/components/ui/button'
@@ -16,15 +18,15 @@ export default function LeaveCommunityButton({ communityName }: { communityName:
     
     setIsPending(true)
     try {
-      const res = await trackAction('leaveCommunity', () => leaveCommunity())
+      const res = await trackAction('leaveCommunity', () => callAction(() => leaveCommunity()))
       if (res?.error) {
         alert('오류가 발생했습니다: ' + res.error)
         setIsPending(false)
       } else if (res?.success && res.redirectUrl) {
         router.push(res.redirectUrl)
       }
-    } catch (e: any) {
-      alert('오류가 발생했습니다: ' + e.message)
+    } catch {
+      alert('요청 결과를 확인하지 못했습니다. 현재 상태를 확인해주세요.')
       setIsPending(false)
     }
   }

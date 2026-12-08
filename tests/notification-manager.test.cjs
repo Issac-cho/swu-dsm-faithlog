@@ -4,8 +4,11 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
+const { actionErrors, clientAction } = require('./helpers/action-errors.cjs')
 function load(file, imports, globals = {}) {
   const scope = { exports: {}, Intl, URL, require: name => {
+    if (name === '@/lib/action-errors' || name === './action-errors') return actionErrors
+    if (name === '@/lib/client-action') return clientAction
     if (name === 'react/jsx-runtime') return require(name)
     if (Object.hasOwn(imports, name)) return imports[name]
     throw new Error(name)
@@ -23,7 +26,7 @@ const labeled = (tree, label) => elements(tree).find(e => e.props?.['aria-label'
 const button = (tree, text) => elements(tree).find(e => e.type === 'button' && e.props.children === text)
 function setup(kind) {
   const pools = { manager: [], composer: [] }, saves = [], previews = []
-  let component = 'manager', cursor = 0, task
+  let component = 'manager', cursor = 0, task, fail = false
   const hooks = {
     useState(initial) {
       const slots = pools[component], i = cursor++
@@ -34,7 +37,7 @@ function setup(kind) {
   const Manager = load('src/app/app/notifications/NotificationManager.tsx', {
     react: hooks, 'next/navigation': { useRouter: () => ({ refresh() {} }) }, 'next/link': { default: 'a' },
     '@/lib/notifications': notifications, '@/lib/notification-items': helpers,
-    './item-actions': { saveNotificationItem: async value => { saves.push(value); return { success: true } },
+    './item-actions': { saveNotificationItem: async value => { saves.push(value); if (fail) throw new Error('private transport failure'); return { success: true } },
       previewNotificationAudience: async (...args) => { previews.push(args); return { data: { accounts: 6, subscribed: 3, devices: 5 } } },
       controlNotificationItem: async () => ({ success: true }),
     },
@@ -43,7 +46,7 @@ function setup(kind) {
     '@/components/ui/dialog': Object.fromEntries(['Dialog', 'DialogContent', 'DialogHeader', 'DialogTitle', 'DialogDescription'].map(n => [n, n])),
   }, { crypto: require('node:crypto'), window: { scrollTo() {} } }).default
   function root() { component = 'manager'; cursor = 0; return Manager({ kind, community: null, label: 'Test', active: true, items: [] }) }
-  return { saves, previews, render() { const element = elements(root()).find(e => e.type?.name === 'Composer'); component = 'composer'; cursor = 0; return element.type(element.props) }, flush: async () => { await task } }
+  return { saves, previews, setFail: value => { fail = value }, render() { const element = elements(root()).find(e => e.type?.name === 'Composer'); component = 'composer'; cursor = 0; return element.type(element.props) }, flush: async () => { await task } }
 }
 
 test('operator preview does not send; final confirmation sends to the selected role audience', async () => {
@@ -90,4 +93,21 @@ test('saving a draft does not register an immediate broadcast', async () => {
   await ui.flush()
   assert.equal(ui.saves[0].mode, 'draft')
   assert.equal(ui.previews.length, 0)
+})
+
+test('lost notification response retains composer input and reuses the same item ID on manual retry', async () => {
+  const ui = setup('operator_announcement')
+  ui.setFail(true)
+  labeled(ui.render(), '알림 제목').props.onChange({ target: { value: '공지' } })
+  labeled(ui.render(), '알림 본문').props.onChange({ target: { value: '내용' } })
+  button(ui.render(), '초안 저장').props.onClick()
+  await ui.flush()
+  assert.equal(ui.saves.length, 1)
+  assert.equal(labeled(ui.render(), '알림 제목').props.value, '공지')
+  assert.equal(labeled(ui.render(), '알림 본문').props.value, '내용')
+  assert.doesNotMatch(JSON.stringify(ui.render()), /private transport failure/)
+  ui.setFail(false)
+  button(ui.render(), '초안 저장').props.onClick()
+  await ui.flush()
+  assert.equal(ui.saves[1].id, ui.saves[0].id)
 })

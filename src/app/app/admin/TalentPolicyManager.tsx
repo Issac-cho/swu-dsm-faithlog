@@ -1,8 +1,10 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { trackAction } from '@/lib/analytics/client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { updateTalentPolicy, createBonusPolicy, deleteBonusPolicy } from './actions'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -51,7 +53,7 @@ export default function TalentPolicyManager({ policies, communityId }: { policie
 
   const handleSaveBase = async (policyId: string) => {
     setIsPending(true)
-    const result = await trackAction('updateTalentPolicy', () => updateTalentPolicy(policyId, editAmount))
+    const result = await trackAction('updateTalentPolicy', () => callAction(() => updateTalentPolicy(policyId, editAmount)))
     setIsPending(false)
     if (result.success) {
       setEditingId(null)
@@ -83,7 +85,7 @@ export default function TalentPolicyManager({ policies, communityId }: { policie
     }
 
     setIsPending(true)
-    const result = await trackAction('createBonusPolicy', () => createBonusPolicy(
+    const result = await trackAction('createBonusPolicy', () => callAction(() => createBonusPolicy(
       communityId,
       bonusItem,
       bonusAmount,
@@ -91,7 +93,7 @@ export default function TalentPolicyManager({ policies, communityId }: { policie
       bonusEndDate,
       finalDeadline,
       bonusTitle
-    ))
+    )))
     setIsPending(false)
 
     if (result.success) {
@@ -108,24 +110,15 @@ export default function TalentPolicyManager({ policies, communityId }: { policie
   const handleDeleteBonus = async (policyId: string) => {
     if (!confirm('정말 삭제하시겠습니까?')) return
     setIsPending(true)
-    const result = await trackAction('deleteBonusPolicy', () => deleteBonusPolicy(policyId, communityId))
+    const result = await trackAction('deleteBonusPolicy', () => callAction(() => deleteBonusPolicy(policyId, communityId)))
     setIsPending(false)
     if (!result.success) {
       alert('삭제 실패: ' + result.error)
     }
   }
 
-  // Auto-calculate deadline string for display when checkbox is checked
-  useEffect(() => {
-    if (sameAsBonusPeriod && bonusEndDate) {
-      try {
-        const end = endOfDay(new Date(bonusEndDate))
-        setCustomDeadline(format(end, "yyyy-MM-dd'T'HH:mm"))
-      } catch (e) {
-        // ignore
-      }
-    }
-  }, [sameAsBonusPeriod, bonusEndDate])
+  const periodDeadline = bonusEndDate && !Number.isNaN(new Date(bonusEndDate).getTime())
+    ? format(endOfDay(new Date(bonusEndDate)), "yyyy-MM-dd'T'HH:mm") : ''
 
   return (
     <div className="md:col-span-2 space-y-6">
@@ -265,7 +258,10 @@ export default function TalentPolicyManager({ policies, communityId }: { policie
                 <Checkbox 
                   id="sameAsBonus" 
                   checked={sameAsBonusPeriod} 
-                  onCheckedChange={(checked) => setSameAsBonusPeriod(checked as boolean)}
+                  onCheckedChange={(checked) => {
+                    if (!checked && sameAsBonusPeriod) setCustomDeadline(periodDeadline)
+                    setSameAsBonusPeriod(checked as boolean)
+                  }}
                   disabled={isPending}
                 />
                 <Label htmlFor="sameAsBonus" className="cursor-pointer">보너스 기간과 동일 (종료일 23:59:59)</Label>
@@ -274,7 +270,7 @@ export default function TalentPolicyManager({ policies, communityId }: { policie
               <Label>보너스 수령 기한</Label>
               <Input 
                 type="datetime-local" 
-                value={customDeadline}
+                value={sameAsBonusPeriod ? periodDeadline : customDeadline}
                 onChange={(e) => setCustomDeadline(e.target.value)}
                 disabled={sameAsBonusPeriod || isPending}
                 required

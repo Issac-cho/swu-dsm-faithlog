@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { MODULES, type ModuleId } from '@/lib/community-modules'
@@ -36,7 +38,7 @@ export default function ModuleManager({ communityId, enabled }: { communityId: s
       <p className="text-sm text-muted-foreground">체크리스트를 끄면 달란트와 일천번제도 함께 꺼집니다. 셀·목양·주소록의 기록 링크와 달란트 표시는 관련 기능이 켜져 있을 때만 제공됩니다.</p>
       <Button disabled={pending} onClick={() => startTransition(async () => {
         try {
-          const result = await updateCommunityModules(communityId, selected)
+          const result = await callAction(() => updateCommunityModules(communityId, selected))
           if (result.error) { setMessage(result.error); return }
           setMessage('기능 설정을 저장했습니다.')
           router.refresh()

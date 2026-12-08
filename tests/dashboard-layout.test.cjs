@@ -4,10 +4,13 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
+const { actionErrors, clientAction } = require('./helpers/action-errors.cjs')
 const { renderToStaticMarkup } = require('react-dom/server')
 
 function load(file, imports = {}) {
   const context = { exports: {}, console: { error() {} }, require: name => {
+    if (name === '@/lib/action-errors' || name === './action-errors') return actionErrors
+    if (name === '@/lib/client-action') return clientAction
     if (name in imports) return imports[name]
     if (['react/jsx-runtime', 'date-fns', 'date-fns-tz'].includes(name)) return require(name)
     throw new Error(`Unexpected import: ${name}`)
@@ -81,10 +84,11 @@ test('dashboard renders saved order and skips data requests for hidden or unavai
   let enabled = ['checklist', 'reflection', 'cell', 'talent']
   let layout = dashboard.defaultDashboardLayout().map(item => ({ ...item, visible: false }))
   const queries = []
+  let failingTable = null
   const supabase = {
     from(table) {
       queries.push(table)
-      const result = { data: table === 'communities' ? { name: 'Test' } : table === 'weekly_reflections' ? { commitment: 'Our goal' } : [], error: null }
+      const result = { data: table === 'communities' ? { name: 'Test' } : table === 'weekly_reflections' ? { commitment: 'Our goal' } : [], error: table === failingTable ? { code: '08006' } : null }
       const query = new Proxy({}, { get: (_, key) => key === 'then'
         ? (resolve, reject) => Promise.resolve(result).then(resolve, reject) : () => query })
       return query
@@ -92,6 +96,8 @@ test('dashboard renders saved order and skips data requests for hidden or unavai
     rpc: async name => { queries.push(name); return { data: [], error: null } },
   }
   const page = load('src/app/app/dashboard/page.tsx', {
+    '@/lib/server-errors': { checkServerRead: (operation, error) => { if (error) throw error }, logServerFailure: () => 'FL-test' },
+    '@/components/ReadFailureCard': { default: ({ title, reference }) => require('react').createElement('section', null, title, reference, '정보를 불러오지 못했습니다') },
     '@/lib/community-modules-server': { getCommunityContext: async () => ({
       supabase, user: { id: 'member' }, membership: { community_id: 'community', role: 'member' }, modules: enabled,
     }) },
@@ -114,6 +120,13 @@ test('dashboard renders saved order and skips data requests for hidden or unavai
   assert.ok(queries.includes('weekly_reflections'))
   assert.ok(queries.includes('checklist_records'))
   assert.equal(queries.includes('get_cell_talent_totals'), false)
+  failingTable = 'checklist_records'
+  html = renderToStaticMarkup(await page())
+  assert.match(html, /FL-test/)
+  assert.match(html, /정보를 불러오지 못했습니다/)
+  assert.doesNotMatch(html, /0%/)
+  assert.match(html, /Our goal/)
+  failingTable = null
   enabled = ['cell']
   queries.length = 0
   html = renderToStaticMarkup(await page())

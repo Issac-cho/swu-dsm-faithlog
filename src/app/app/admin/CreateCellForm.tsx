@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { useTransition, useState } from 'react'
 import { createCell } from './actions'
 import { trackAction } from '@/lib/analytics/client'
@@ -17,7 +19,7 @@ export default function CreateCellForm({ communityId }: { communityId: string })
       setError('')
       startTransition(async () => {
         try {
-          const result = await trackAction('createCell', () => createCell(data))
+          const result = await trackAction('createCell', () => callAction(() => createCell(data)))
           if (result.error) setError(result.error)
           else form.reset()
         } catch { setError('셀을 추가하지 못했습니다. 다시 시도해주세요.') }

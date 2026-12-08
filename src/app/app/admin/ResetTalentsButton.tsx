@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { trackAction } from '@/lib/analytics/client'
 
 import { useTransition } from 'react'
@@ -17,7 +19,7 @@ export default function ResetTalentsButton({ communityId }: { communityId: strin
     if (!confirmed) return
 
     startTransition(async () => {
-      const result = await trackAction('resetCommunityTalents', () => resetCommunityTalents(communityId))
+      const result = await trackAction('resetCommunityTalents', () => callAction(() => resetCommunityTalents(communityId)))
       if (result.error) {
         alert('초기화 실패: ' + result.error)
       } else {

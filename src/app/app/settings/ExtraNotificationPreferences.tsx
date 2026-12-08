@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { setExtraNotificationPreference } from '../notifications/item-actions'
@@ -16,7 +18,7 @@ export default function ExtraNotificationPreferences({ communities, initialPerso
   function save(kind: 'personal' | 'operator_announcement' | 'community_announcement', community: string | null, enabled: boolean) {
     startTransition(async () => {
       try {
-        const result = await setExtraNotificationPreference(kind, community, enabled)
+        const result = await callAction(() => setExtraNotificationPreference(kind, community, enabled))
         if (result.error) { setStatus(result.error); return }
         if (kind === 'personal') setPersonal(enabled)
         else if (kind === 'operator_announcement') setOperator(enabled)

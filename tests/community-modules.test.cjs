@@ -4,9 +4,10 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
+const { actionErrors } = require('./helpers/action-errors.cjs')
 
 function load(file, require = () => { throw new Error('Unexpected import') }) {
-  const context = { exports: {}, require, console }
+  const context = { exports: {}, require: name => name === '@/lib/action-errors' ? actionErrors : require(name), console }
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText, context)
@@ -57,7 +58,7 @@ test('settings reject forged modules and invalid dependencies before calling the
 test('a stale reward button cannot call the reward RPC after talent is disabled', async () => {
   let calls = 0
   const actions = load('src/app/app/dashboard/actions.ts', name => {
-    if (name === '@/lib/community-modules-server') return { moduleActionError: async () => '기능 사용 중지' }
+    if (name === '@/lib/community-modules-server') return { moduleActionError: async () => ({ error: '기능 사용 중지' }) }
     if (name === 'next/cache') return { revalidatePath() {} }
     return { createClient: async () => ({ rpc: async () => { calls++; return { error: null } } }) }
   })

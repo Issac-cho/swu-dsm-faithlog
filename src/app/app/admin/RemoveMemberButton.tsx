@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { trackAction } from '@/lib/analytics/client'
 
 import { Button } from '@/components/ui/button'
@@ -14,10 +16,11 @@ export default function RemoveMemberButton({ membershipId, memberName }: { membe
     
     setIsPending(true)
     try {
-      await trackAction('removeMember', () => removeMember(membershipId))
+      const result = await trackAction('removeMember', () => callAction(() => removeMember(membershipId)))
+      if (result.error) { alert(result.error); return }
       alert('성공적으로 내보냈습니다.')
-    } catch (e: any) {
-      alert('오류가 발생했습니다: ' + e.message)
+    } catch {
+      alert('요청 결과를 확인하지 못했습니다. 현재 상태를 확인해주세요.')
     } finally {
       setIsPending(false)
     }

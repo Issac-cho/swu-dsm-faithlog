@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { useState, Suspense } from 'react'
 import { login } from '@/app/auth/actions'
 import { Button } from '@/components/ui/button'
@@ -34,7 +36,7 @@ export default function LoginPage() {
   async function handleSubmit(formData: FormData) {
     setIsPending(true)
     setError(null)
-    const result = await login(formData)
+    const result = await callAction(() => login(formData))
     if (result?.error) {
       setError(result.error)
       setIsPending(false)
@@ -48,7 +50,7 @@ export default function LoginPage() {
           <CardTitle>로그인</CardTitle>
           <CardDescription>SWU-DSM-FaithLog 계정으로 로그인하세요</CardDescription>
         </CardHeader>
-        <form action={handleSubmit}>
+        <form onSubmit={event => { event.preventDefault(); void handleSubmit(new FormData(event.currentTarget)) }}>
           <Suspense fallback={null}><NotificationReturn /></Suspense>
           <CardContent className="space-y-4">
             <Suspense fallback={null}>

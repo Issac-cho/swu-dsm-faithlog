@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { useRef, useState, useTransition } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -33,7 +35,7 @@ export default function PrayerInput({ campaignId, date, initialMinutes, complete
     saving.current = true
     startTransition(async () => {
       try {
-        const result = await savePrayerRecord(campaignId, date, nextChecked ? hours : '0', nextChecked ? minutes : '0', nextChecked)
+        const result = await callAction(() => savePrayerRecord(campaignId, date, nextChecked ? hours : '0', nextChecked ? minutes : '0', nextChecked))
         if (result.error) {
           setChecked(savedRecord.current.completed)
           setError(result.error)

@@ -2,12 +2,13 @@ import { getCommunityModules } from '@/lib/community-modules-server'
 import { communityNav, hasModule } from '@/lib/community-modules'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
-import { logout } from '@/app/auth/actions'
-import { Button } from '@/components/ui/button'
+import LogoutButton from '@/components/LogoutButton'
 import Link from 'next/link'
 import MobileNav from '@/components/MobileNav'
 import AnalyticsTracker from '@/components/AnalyticsTracker'
 import BackButton from '@/components/BackButton'
+import { readAuthUser } from '@/lib/auth-server'
+import { checkServerRead } from '@/lib/server-errors'
 
 export default async function AppLayout({
   children,
@@ -15,30 +16,32 @@ export default async function AppLayout({
   children: React.ReactNode
 }) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await readAuthUser(supabase)
 
   if (!user) {
     redirect('/login')
   }
 
   // Fetch operator status
-  const { data: operatorData } = await supabase
+  const { data: operatorData, error: operatorError } = await supabase
     .from('system_operators')
     .select('user_id')
     .eq('user_id', user.id)
     .maybeSingle()
   
+  checkServerRead('community.operator.read', operatorError)
   const isOperator = !!operatorData
 
   // Fetch membership
-  const { data: membership } = await supabase
+  const { data: membership, error: membershipError } = await supabase
     .from('community_memberships')
     .select('*, community:communities(name), cell:cells(name)')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
     .limit(1)
-    .single()
+    .maybeSingle()
 
+  checkServerRead('community.layout-membership.read', membershipError)
   const modules = membership ? await getCommunityModules(supabase, membership.community_id) : []
 
   return (
@@ -67,11 +70,7 @@ export default async function AppLayout({
             {membership ? `${membership.community?.name} ${hasModule(modules, 'cell') ? membership.cell?.name || '(셀 미배정)' : ''}` : '소속 없음'}
           </div>
           <MobileNav modules={modules} isAdmin={['admin', 'sub_admin'].includes(membership?.role)} isOperator={isOperator} />
-          <form action={logout}>
-            <Button variant="ghost" size="sm" type="submit">
-              로그아웃
-            </Button>
-          </form>
+          <LogoutButton />
         </div>
       </header>
       <AnalyticsTracker userId={user.id} />

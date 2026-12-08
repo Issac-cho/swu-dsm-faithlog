@@ -1,5 +1,7 @@
 'use client'
 
+import { callAction } from '@/lib/client-action'
+
 import { trackAction } from '@/lib/analytics/client'
 
 import { useState } from 'react'
@@ -41,7 +43,7 @@ export default function ProfileForm({
     formData.append('name', name)
     formData.append('avatarIcon', avatarIcon)
     
-    const res = await trackAction('updateProfile', () => updateProfile(formData))
+    const res = await trackAction('updateProfile', () => callAction(() => updateProfile(formData)))
     if (res.error) {
       alert(res.error)
     } else {
