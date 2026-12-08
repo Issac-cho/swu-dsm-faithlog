@@ -6,21 +6,46 @@ export const DEFAULT_PRAYER_MESSAGES = [
 ]
 
 export type NotificationMessage = { title: string; body: string }
+export const PRAYER_INTERVAL_HOURS = [24, 12, 6, 3, 2, 1] as const
 export type PrayerNotification = {
-  community_id: string; campaign_id: string; times: string[]; messages: NotificationMessage[]; enabled: boolean
+  community_id: string; campaign_id: string; start_time: string; interval_hours: number; messages: NotificationMessage[]; enabled: boolean
+}
+export type StoredPrayerNotification = Omit<PrayerNotification, 'start_time' | 'interval_hours'> & {
+  times: string[]; start_time: string | null; interval_hours: number | null
+}
+
+export function prayerNotificationTimes(start: string, interval: number): string[] {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !PRAYER_INTERVAL_HOURS.some(h => h === interval)) return []
+  const [hours, minutes] = start.split(':').map(Number)
+  return Array.from({ length: 24 / interval }, (_, i) => {
+    const hour = (hours + i * interval) % 24
+    return `${String(hour).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+  })
+}
+
+export function validNotificationMessage(value: unknown): value is NotificationMessage {
+  if (!value || typeof value !== 'object') return false
+  const m = value as NotificationMessage
+  const length = (s: string) => [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(s)].length
+  return typeof m.title === 'string' && typeof m.body === 'string' &&
+    m.title.trim().length > 0 && m.body.trim().length > 0 && length(m.title) <= 40 && length(m.body) <= 160 &&
+    m.title.length <= 400 && m.body.length <= 1600
+}
+
+export function moveNotificationMessage<T>(messages: readonly T[], from: number, to: number): T[] {
+  const next = [...messages]
+  if (from < 0 || to < 0 || from >= next.length || to >= next.length) return next
+  const [item] = next.splice(from, 1)
+  next.splice(to, 0, item)
+  return next
 }
 
 export function validPrayerNotification(value: unknown): value is PrayerNotification {
   if (!value || typeof value !== 'object') return false
   const v = value as PrayerNotification
-  const length = (s: string) => [...new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(s)].length
   return typeof v.community_id === 'string' && typeof v.campaign_id === 'string' &&
-    typeof v.enabled === 'boolean' && Array.isArray(v.times) && v.times.length >= 1 && v.times.length <= 3 &&
-    v.times.every(t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) &&
-    new Set(v.times).size === v.times.length && Array.isArray(v.messages) && v.messages.length >= 1 && v.messages.length <= 30 &&
-    v.messages.every(m => m && typeof m.title === 'string' && typeof m.body === 'string' &&
-      m.title.trim().length > 0 && m.body.trim().length > 0 && length(m.title) <= 40 && length(m.body) <= 160 &&
-      m.title.length <= 400 && m.body.length <= 1600) &&
+    typeof v.enabled === 'boolean' && typeof v.start_time === 'string' && prayerNotificationTimes(v.start_time, v.interval_hours).length > 0 &&
+    Array.isArray(v.messages) && v.messages.length >= 1 && v.messages.length <= 30 && v.messages.every(validNotificationMessage) &&
     new Set(v.messages.map(m => JSON.stringify([m.title.trim(), m.body.trim()]))).size === v.messages.length
 }
 

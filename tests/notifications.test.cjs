@@ -16,12 +16,13 @@ function load(file, imports = {}, globals = {}) {
   return context.exports
 }
 const helpers = load('src/lib/notifications.ts')
-test('schedule validates times and grapheme limits including emoji', () => {
-  const valid = { community_id: 'c', campaign_id: 'p', enabled: true, times: ['09:00', '21:30'], messages: [{ title: '🙏'.repeat(40), body: '함께 기도해요' }] }
+test('schedule validates recurrence and grapheme limits including emoji', () => {
+  const valid = { community_id: 'c', campaign_id: 'p', enabled: true, start_time: '07:00', interval_hours: 3, messages: [{ title: '🙏'.repeat(40), body: '함께 기도해요' }] }
   assert.ok(helpers.validPrayerNotification(valid))
-  for (const times of [[], ['25:00'], ['9:00'], ['09:00', '09:00'], ['01:00', '02:00', '03:00', '04:00']]) {
-    assert.equal(helpers.validPrayerNotification({ ...valid, times }), false)
+  for (const start_time of ['', '25:00', '9:00', '12:60', null]) {
+    assert.equal(helpers.validPrayerNotification({ ...valid, start_time }), false)
   }
+  for (const interval_hours of [0, -1, 4, 5, 1.5, '3', null]) assert.equal(helpers.validPrayerNotification({ ...valid, interval_hours }), false)
   assert.equal(helpers.validPrayerNotification({ ...valid, messages: [{ title: '🙏'.repeat(41), body: 'text' }] }), false)
   assert.equal(helpers.validPrayerNotification({ ...valid, messages: [{ title: ' ', body: 'text' }] }), false)
 })
@@ -46,8 +47,50 @@ test('invalid settings never reach RPC; successful writes refresh both admin sur
   })
   assert.ok((await actions.savePrayerNotification({})).error)
   assert.equal(writes.length, 0)
-  assert.ok((await actions.savePrayerNotification({ community_id: 'c', campaign_id: 'p', times: ['21:00'], messages: helpers.DEFAULT_PRAYER_MESSAGES, enabled: true })).success)
+  assert.ok((await actions.savePrayerNotification({ community_id: 'c', campaign_id: 'p', start_time: '21:00', interval_hours: 1, messages: helpers.DEFAULT_PRAYER_MESSAGES, enabled: true })).success)
+  assert.equal(writes[0][0], 'save_recurring_prayer_notification')
+  assert.equal(writes[0][1].p_start_time, '21:00')
+  assert.equal(writes[0][1].p_interval_hours, 1)
   assert.deepEqual(refreshes, ['/app/admin', '/app/operator/communities/c/manage'])
+})
+
+test('recurrence covers every minute anchor and allowed cadence, including midnight', () => {
+  for (let minute = 0; minute < 1440; minute++) {
+    const start = `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+    for (const interval of helpers.PRAYER_INTERVAL_HOURS) {
+      const times = helpers.prayerNotificationTimes(start, interval)
+      assert.equal(times.length, 24 / interval)
+      assert.equal(new Set(times).size, times.length)
+      assert.equal(times[0], start)
+      for (let i = 1; i < times.length; i++) {
+        const asMinutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+        assert.equal((asMinutes(times[i]) - asMinutes(times[i - 1]) + 1440) % 1440, interval * 60)
+      }
+    }
+  }
+  assert.equal(helpers.prayerNotificationTimes('07:00', 3).join(','), '07:00,10:00,13:00,16:00,19:00,22:00,01:00,04:00')
+})
+
+test('all 120 supplied messages are selectable and valid notification content', () => {
+  const { PRAYER_MESSAGE_CATEGORIES: groups } = load('src/lib/prayer-notification-messages.ts')
+  assert.equal(groups.length, 4)
+  assert.equal(groups.reduce((sum, group) => sum + group.messages.length, 0), 120)
+  for (const group of groups) {
+    assert.equal(group.messages.length, 30)
+    assert.equal(new Set(group.messages.map(m => m.body)).size, 30)
+    assert.ok(group.messages.every(helpers.validNotificationMessage))
+    assert.ok(group.messages.every(m => !m.body.includes('\\!')))
+  }
+  assert.equal(groups[0].messages[0].body, '🚨 기도 안 하고 지나가려는 당신, 주님이 보고 계십니다.')
+  assert.equal(groups[3].messages[29].body, '오늘도 주님과 사랑에 빠질 시간이에요. 기도하러 가요. ♡')
+})
+
+test('message reorder preserves content, handles boundaries and never mutates the original', () => {
+  const messages = ['first', 'second', 'third']
+  assert.equal(helpers.moveNotificationMessage(messages, 0, 2).join(','), 'second,third,first')
+  assert.equal(helpers.moveNotificationMessage(messages, 2, 0).join(','), 'third,first,second')
+  assert.equal(helpers.moveNotificationMessage(messages, 0, -1).join(','), messages.join(','))
+  assert.equal(messages.join(','), 'first,second,third')
 })
 
 test('cron rejects missing and forged credentials before touching database', async () => {

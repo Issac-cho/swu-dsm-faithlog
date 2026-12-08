@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { DEFAULT_PRAYER_MESSAGES, type PrayerNotification } from '@/lib/notifications'
+import { DEFAULT_PRAYER_MESSAGES, PRAYER_INTERVAL_HOURS, prayerNotificationTimes, type StoredPrayerNotification } from '@/lib/notifications'
+import PrayerMessageEditor from './PrayerMessageEditor'
 import { type PrayerCampaign } from '@/lib/prayer'
 import { savePrayerNotification } from '../notifications/actions'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
@@ -12,11 +13,12 @@ import { Input } from '@/components/ui/input'
 export type NotificationSummary = { scheduled_at: string; accepted: number; skipped: number; failed: number; pending: number }
 
 export default function NotificationSettings({ communityId, initial, campaigns, active, prayerActive, summary, ready }: {
-  communityId: string; initial: PrayerNotification | null; campaigns: PrayerCampaign[]; active: boolean;
+  communityId: string; initial: StoredPrayerNotification | null; campaigns: PrayerCampaign[]; active: boolean;
   prayerActive: boolean; summary: NotificationSummary[]; ready: boolean
 }) {
   const [campaign, setCampaign] = useState(initial?.campaign_id || campaigns[0]?.id || '')
-  const [times, setTimes] = useState(initial?.times || ['21:00'])
+  const [startTime, setStartTime] = useState(initial?.start_time || initial?.times[0] || '21:00')
+  const [intervalHours, setIntervalHours] = useState(initial?.interval_hours || 24)
   const [messages, setMessages] = useState(initial?.messages || [DEFAULT_PRAYER_MESSAGES[0]])
   const [enabled, setEnabled] = useState(initial?.enabled || false)
   const [status, setStatus] = useState('')
@@ -31,7 +33,7 @@ export default function NotificationSettings({ communityId, initial, campaigns, 
       startTransition(async () => {
         setStatus('')
         try {
-          const result = await savePrayerNotification({ community_id: communityId, campaign_id: campaign, times, messages, enabled })
+          const result = await savePrayerNotification({ community_id: communityId, campaign_id: campaign, start_time: startTime, interval_hours: intervalHours, messages, enabled })
           if (result.error) { setStatus(result.error); return }
           setStatus('알림 설정을 저장했습니다. 지난 시각의 알림은 발송하지 않습니다.')
           router.refresh()
@@ -44,29 +46,19 @@ export default function NotificationSettings({ communityId, initial, campaigns, 
         <label className="block text-sm">일천번제 차수<select className="block w-full border rounded-md p-2 mt-1" required value={campaign} onChange={e => setCampaign(e.target.value)}>
           <option value="">차수를 선택해주세요</option>{campaigns.map(c => <option key={c.id} value={c.id}>{c.start_date} ~ {c.end_date}</option>)}
         </select></label>
-        <div className="space-y-2"><p className="text-sm">매일 기도 시각 · 한국 시간 · 최대 3개</p>
-          {times.map((time, i) => <div className="flex gap-2" key={i}>
-            <Input aria-label={`기도 시각 ${i + 1}`} required type="time" value={time} onChange={e => setTimes(times.map((t, j) => i === j ? e.target.value : t))} />
-            <Button type="button" variant="outline" disabled={times.length === 1} onClick={() => setTimes(times.filter((_, j) => j !== i))}>삭제</Button>
-          </div>)}
-          <Button type="button" variant="outline" disabled={times.length >= 3} onClick={() => setTimes([...times, '22:00'])}>시각 추가</Button>
+        {initial && initial.start_time === null && <p className="rounded-md bg-muted p-3 text-sm">기존 예약 시각: {initial.times.join(' · ')}. 현재 발송은 유지됩니다. 아래 설정을 저장하면 시작 시각·반복 주기 방식으로 전환됩니다.</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="grid gap-1 text-sm">시작 시각 (한국 시간)<Input aria-label="기도 알림 시작 시각" required type="time" value={startTime} onChange={e => setStartTime(e.target.value)} /></label>
+          <label className="grid gap-1 text-sm">알림 주기<select aria-label="기도 알림 주기" className="rounded-md border bg-background p-2" value={intervalHours} onChange={e => setIntervalHours(Number(e.target.value))}>
+            {PRAYER_INTERVAL_HOURS.map(hours => <option key={hours} value={hours}>{hours}시간마다</option>)}
+          </select></label>
         </div>
-        <div className="space-y-3"><p className="font-medium">알림 문구 · 순서대로 순환 · 최대 30개</p>
-          {messages.map((m, i) => <div key={i} className="rounded-md border p-3 space-y-2">
-            <label className="block text-sm">제목 {i + 1}<Input required value={m.title} onChange={e => setMessages(messages.map((v, j) => i === j ? { ...v, title: e.target.value } : v))} /></label>
-            <label className="block text-sm">본문<textarea required className="block w-full rounded-md border p-2 mt-1" value={m.body} onChange={e => setMessages(messages.map((v, j) => i === j ? { ...v, body: e.target.value } : v))} /></label>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" disabled={i === 0} onClick={() => { const next = [...messages]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; setMessages(next) }}>위로</Button>
-              <Button type="button" variant="outline" disabled={messages.length === 1} onClick={() => setMessages(messages.filter((_, j) => j !== i))}>문구 삭제</Button>
-            </div>
-            <div className="bg-muted rounded-md p-3 text-sm"><p className="font-semibold">{m.title || '제목 미리보기'}</p><p className="whitespace-pre-wrap">{m.body || '본문 미리보기'}</p></div>
-          </div>)}
-          <p className="text-xs text-muted-foreground">제목 40자·본문 160자 이내. 실제 알림 모양과 표시 길이는 기기에 따라 다릅니다.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" disabled={messages.length >= 30} onClick={() => setMessages([...messages, { title: '', body: '' }])}>직접 문구 추가</Button>
-            {DEFAULT_PRAYER_MESSAGES.map((m, i) => <Button key={m.title} type="button" variant="outline" disabled={messages.length >= 30 || messages.some(v => v.title === m.title && v.body === m.body)} onClick={() => setMessages([...messages, { ...m }])}>{['재밌는', '아련한', '버럭', '다정한'][i]} 기본 문구 추가</Button>)}
-          </div>
+        <div className="rounded-xl border bg-muted/20 p-3 text-sm space-y-1">
+          <p className="font-medium">{startTime}부터 {intervalHours}시간마다 · 하루 {24 / intervalHours}회</p>
+          <p className="break-words text-muted-foreground">{prayerNotificationTimes(startTime, intervalHours).join(' → ')}</p>
+          <p className="text-xs text-muted-foreground">자정을 넘어 반복됩니다. 저장 전에 지난 회차는 발송하지 않습니다.</p>
         </div>
+        <PrayerMessageEditor initialMessages={messages} onChange={setMessages} disabled={pending || !active || !prayerActive || campaigns.length === 0} />
         <p className="text-sm text-muted-foreground">오늘 기도 완료를 저장한 사람에게는 남은 기도 알림을 보내지 않습니다. 각 구성원이 기기 등록과 수신 동의를 해야 합니다.</p>
         <Button type="submit">{pending ? '저장 중…' : '알림 설정 저장'}</Button>
       </fieldset>

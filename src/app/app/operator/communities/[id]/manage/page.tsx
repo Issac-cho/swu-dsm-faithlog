@@ -51,7 +51,7 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
 
   const modules = await getCommunityModules(supabase, communityId)
   const { data: notificationSchedule, error: notificationError } = await supabase.from('notification_schedules')
-    .select('community_id,campaign_id,times,messages,enabled').eq('community_id', communityId).maybeSingle()
+    .select('community_id,campaign_id,times,start_time,interval_hours,messages,enabled').eq('community_id', communityId).maybeSingle()
   const { data: notificationSummary, error: summaryError } = await supabase.rpc('notification_summary', { p_community: communityId })
   if (notificationError || summaryError) throw new Error('알림 설정을 읽지 못했습니다. 알림 DB 마이그레이션을 확인해주세요.')
   const { data: prayerCampaigns, error: prayerError } = hasModule(modules, 'prayer')
