@@ -100,8 +100,8 @@ function Composer({ kind, community, label, initial, active, onSaved }: {
   </CardContent></Card>
 }
 
-export default function NotificationManager({ kind, community, label, active, items }: {
-  kind: NotificationKind; community: string | null; label: string; active: boolean; items: NotificationItem[]
+export default function NotificationManager({ kind, community, label, active, items, backHref }: {
+  kind: NotificationKind; community: string | null; label: string; active: boolean; items: NotificationItem[]; backHref?: string
 }) {
   const [editing, setEditing] = useState<NotificationItem | null>(null)
   const [version, setVersion] = useState(0)
@@ -111,6 +111,7 @@ export default function NotificationManager({ kind, community, label, active, it
   const router = useRouter()
   function saved() { setEditing(null); setVersion(v => v + 1); setStatus('저장했습니다. 즉시 발송도 서버 작업에서 처리합니다.') }
   return <div className="mx-auto max-w-3xl p-4 md:p-6 space-y-6">
+    {backHref && <Link href={backHref} className="inline-flex min-h-11 items-center text-sm underline">← 공지·알림 관리로 돌아가기</Link>}
     <div><h1 className="text-2xl font-bold">{label}</h1><p className="mt-1 text-sm text-muted-foreground">한국 시간 기준입니다. <Link href="/app/settings" className="underline">기기 및 종류별 수신 설정</Link></p></div>
     {!active && <p className="rounded-md border p-3">공동체 알림 모듈이 꺼져 있습니다. 기존 설정과 이력은 보관되며, 모듈을 켜야 새 공지를 작성할 수 있습니다. 예약 취소는 가능합니다.</p>}
     {kind === 'personal' && <p className="text-sm text-muted-foreground">활성 예약은 최대 10개입니다. 기도 완료나 공동체 소속과 독립적으로 동작합니다. 예약과 별도로 개인 알림 수신을 켜주세요.</p>}

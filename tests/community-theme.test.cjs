@@ -94,6 +94,7 @@ function editor({ failed = false } = {}) {
   const slots = [], calls = []
   let cursor = 0, task, fail = true
   const component = load('src/app/app/admin/ThemeSettings.tsx', {
+    './useUnsavedChanges': { useUnsavedChanges: () => () => {} },
     'react/jsx-runtime': require('react/jsx-runtime'),
     react: {
       useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], value => { slots[i] = value }] },

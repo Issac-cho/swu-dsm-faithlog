@@ -1,5 +1,7 @@
 'use client'
 
+import { useUnsavedChanges } from './useUnsavedChanges'
+
 import { callAction } from '@/lib/client-action'
 
 import { trackAction } from '@/lib/analytics/client'
@@ -31,6 +33,7 @@ export default function AdminShepherdManager({
   const [isPending, startTransition] = useTransition()
   const [shepherdId, setShepherdId] = useState<string>('')
   const [sheepId, setSheepId] = useState<string>('')
+  useUnsavedChanges(JSON.stringify([shepherdId, sheepId]))
 
   const handleAssign = (e: React.FormEvent) => {
     e.preventDefault()
@@ -52,14 +55,14 @@ export default function AdminShepherdManager({
   }
 
   return (
-    <Card className="mt-6 md:col-span-2">
+    <Card className="min-w-0">
       <CardHeader>
         <CardTitle>목자-양 관계 관리</CardTitle>
         <CardDescription>공동체 내의 목자와 양 관계를 설정하고 관리합니다.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <form onSubmit={handleAssign} className="flex gap-4 items-end">
-          <div className="space-y-2 flex-1">
+        <form onSubmit={handleAssign} className="flex flex-col gap-4 sm:flex-row sm:items-end">
+          <div className="min-w-0 w-full space-y-2 flex-1">
             <label className="text-sm font-medium">목자 선택</label>
             <Select value={shepherdId} onValueChange={(val) => setShepherdId(val || '')} disabled={isPending}>
               <SelectTrigger>
@@ -74,7 +77,7 @@ export default function AdminShepherdManager({
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2 flex-1">
+          <div className="min-w-0 w-full space-y-2 flex-1">
             <label className="text-sm font-medium">양 선택</label>
             <Select value={sheepId} onValueChange={(val) => setSheepId(val || '')} disabled={isPending}>
               <SelectTrigger>
@@ -102,8 +105,8 @@ export default function AdminShepherdManager({
                 const shepherd = members.find(m => m.user_id === rel.shepherd_id)
                 const sheep = members.find(m => m.user_id === rel.sheep_id)
                 return (
-                  <li key={rel.id} className="flex items-center justify-between p-3 border rounded-md">
-                    <span className="text-sm">
+                  <li key={rel.id} className="flex flex-wrap items-center justify-between gap-3 p-3 border rounded-md">
+                    <span className="min-w-0 break-all text-sm">
                       <strong className="text-primary">{shepherd?.name || '알 수 없음'}</strong> (목자) 
                       <span className="mx-2 text-muted-foreground">→</span>
                       <strong>{sheep?.name || '알 수 없음'}</strong> (양)

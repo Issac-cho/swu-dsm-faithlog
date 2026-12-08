@@ -1,5 +1,7 @@
 'use client'
 
+import { useUnsavedChanges } from './useUnsavedChanges'
+
 import { callAction } from '@/lib/client-action'
 
 import { useState, useTransition } from 'react'
@@ -14,6 +16,7 @@ export default function ModuleManager({ communityId, enabled }: { communityId: s
   const [message, setMessage] = useState('')
   const [pending, startTransition] = useTransition()
   const router = useRouter()
+  const markSaved = useUnsavedChanges(JSON.stringify([...selected].sort()))
 
   function toggle(id: ModuleId, checked: boolean) {
     setMessage('')
@@ -40,6 +43,7 @@ export default function ModuleManager({ communityId, enabled }: { communityId: s
         try {
           const result = await callAction(() => updateCommunityModules(communityId, selected))
           if (result.error) { setMessage(result.error); return }
+          markSaved()
           setMessage('기능 설정을 저장했습니다.')
           router.refresh()
         } catch { setMessage('저장하지 못했습니다. 연결을 확인하고 다시 시도해주세요.') }

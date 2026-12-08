@@ -1,5 +1,7 @@
 'use client'
 
+import { useUnsavedChanges } from './useUnsavedChanges'
+
 import { callAction } from '@/lib/client-action'
 
 import { trackAction } from '@/lib/analytics/client'
@@ -41,6 +43,9 @@ export default function TalentPolicyManager({ policies, communityId }: { policie
   const [bonusEndDate, setBonusEndDate] = useState<string>('')
   const [sameAsBonusPeriod, setSameAsBonusPeriod] = useState(true)
   const [customDeadline, setCustomDeadline] = useState<string>('') // format: YYYY-MM-DDTHH:mm
+
+  useUnsavedChanges(editingId && editAmount !== policies.find(policy => policy.id === editingId)?.talent_amount ? JSON.stringify([editingId, editAmount]) : '')
+  const markBonusSaved = useUnsavedChanges(JSON.stringify([bonusTitle, bonusItem, bonusAmount, bonusStartDate, bonusEndDate, sameAsBonusPeriod, customDeadline]))
 
   // Split policies
   const basePolicies = policies.filter(p => !p.is_bonus)
@@ -97,6 +102,7 @@ export default function TalentPolicyManager({ policies, communityId }: { policie
     setIsPending(false)
 
     if (result.success) {
+      markBonusSaved(JSON.stringify(['', bonusItem, bonusAmount, '', '', true, '']))
       setBonusTitle('')
       setBonusStartDate('')
       setBonusEndDate('')
@@ -121,7 +127,7 @@ export default function TalentPolicyManager({ policies, communityId }: { policie
     ? format(endOfDay(new Date(bonusEndDate)), "yyyy-MM-dd'T'HH:mm") : ''
 
   return (
-    <div className="md:col-span-2 space-y-6">
+    <div className="min-w-0 space-y-4">
       {/* Base Policies */}
       <Card>
         <CardHeader>
@@ -163,7 +169,7 @@ export default function TalentPolicyManager({ policies, communityId }: { policie
                       </TableCell>
                       <TableCell className="text-right">
                         {editingId === policy.id ? (
-                          <div className="space-x-2">
+                          <div className="flex flex-wrap gap-2">
                             <Button size="sm" onClick={() => handleSaveBase(policy.id)} disabled={isPending}>저장</Button>
                             <Button size="sm" variant="outline" onClick={() => setEditingId(null)} disabled={isPending}>취소</Button>
                           </div>

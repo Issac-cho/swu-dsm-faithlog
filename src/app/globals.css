@@ -149,3 +149,34 @@
     @apply font-sans;
   }
 }
+
+/* Admin forms share the same available width, including intrinsic-width grid children. */
+.admin-workspace [data-slot="card"],
+.admin-workspace [data-slot="card-content"],
+.admin-workspace [data-slot="card-header"],
+.admin-workspace fieldset,
+.admin-workspace form,
+.admin-workspace [data-slot="table-container"] {
+  min-width: 0;
+  max-width: 100%;
+}
+.admin-workspace { overflow-wrap: anywhere; }
+.admin-workspace input, .admin-workspace select { min-width: 0; max-width: 100%; }
+.admin-workspace [data-slot="select-trigger"] { width: 100%; min-width: 0; }
+.admin-workspace [data-slot="select-value"] { min-width: 0; overflow: hidden; }
+.admin-workspace [data-slot="button"] { min-height: 44px; min-width: 44px; height: auto; white-space: normal; }
+.admin-workspace input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.admin-workspace select, .admin-workspace [data-slot="select-trigger"] { min-height: 44px; }
+
+@media (width < 768px) {
+  .admin-members, .admin-members tbody { display: block; width: 100%; }
+  .admin-members thead { display: none; }
+  .admin-members tr { display: block; padding-block: 12px; }
+  .admin-members td {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 6px 0; white-space: normal; min-width: 0;
+  }
+  .admin-members td::before { content: attr(data-label); flex: 0 0 56px; color: var(--muted-foreground); }
+  .admin-members td > * { max-width: 100%; }
+  .admin-members td [data-slot="select-trigger"] { width: auto; flex: 1; }
+}

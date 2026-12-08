@@ -7,7 +7,7 @@ const ts = require('typescript')
 const { actionErrors, clientAction, serverErrors } = require('./helpers/action-errors.cjs')
 
 function load(file, imports) {
-  const context = { exports: {}, require: name => {
+  const context = { exports: {}, URLSearchParams, require: name => {
     if (name === '@/lib/action-errors' || name === './action-errors') return actionErrors
     if (name === '@/lib/client-action') return clientAction
     if (name === 'react/jsx-runtime') return require(name)
@@ -21,9 +21,10 @@ function load(file, imports) {
   return context.exports
 }
 const modules = load('src/lib/community-modules.ts', {})
+const navigation = load('src/lib/admin-navigation.ts', { './community-modules': modules })
 const pagePath = 'src/app/app/operator/communities/[id]/manage/page.tsx'
 
-function setup({ operator = true, enabled = modules.MODULES.map(m => m.id), prayerError = null } = {}) {
+function setup({ operator = true, enabled = modules.MODULES.map(m => m.id), prayerError = null, role = null } = {}) {
   const calls = [], components = {}
   const campaign = { id: 'campaign', community_id: 'target', start_date: '2026-12-01', end_date: '2026-12-31', target_minutes: 600 }
   const supabase = {
@@ -33,16 +34,18 @@ function setup({ operator = true, enabled = modules.MODULES.map(m => m.id), pray
       const call = { table, filters: [] }; calls.push(call)
       const data = table === 'system_operators' ? (operator ? { user_id: 'operator' } : null)
         : table === 'communities' ? { name: 'Target', join_password: 'secret' }
-        : table === 'community_memberships' ? [{ id: 'member', user_id: 'member', role: 'member', profile: { name: 'Member' } }]
+        : table === 'community_memberships' ? (role && call.filters.some(([key]) => key === 'user_id') ? { community_id: 'target', role } : [{ id: 'member', user_id: 'member', role: 'member', profile: { name: 'Member' } }])
         : table === 'prayer_campaigns' ? [campaign]
         : table === 'cells' ? [{ id: 'cell', name: 'Cell' }] : table === 'notification_schedules' ? null : []
       const query = new Proxy({}, { get: (_, key) => key === 'then'
-        ? (resolve, reject) => Promise.resolve({ data, error: table === 'prayer_campaigns' ? prayerError : null }).then(resolve, reject)
+        ? (resolve, reject) => Promise.resolve({ data: table === 'community_memberships' && role && call.filters.some(([key]) => key === 'user_id') ? { community_id: 'target', role } : data, error: table === 'prayer_campaigns' ? prayerError : null }).then(resolve, reject)
         : (...args) => { if (key === 'eq') call.filters.push(args); return query } })
       return query
     },
   }
   const imports = {
+    '@/app/app/admin/AdminNavigation': { default: () => null },
+    '@/lib/admin-navigation': navigation,
     '@/lib/community-theme-server': { getCommunityTheme: async () => ({ theme: 'pink', failed: false }) },
     '@/lib/notifications-server': { pushConfigured: () => false },
     '@/lib/community-modules': modules,
@@ -59,8 +62,9 @@ function setup({ operator = true, enabled = modules.MODULES.map(m => m.id), pray
     const component = () => null
     components[name] = component
     imports[`@/app/app/admin/${name}`] = { default: component }
+    imports[`./${name}`] = { default: component }
   }
-  const page = load(pagePath, imports).default
+  const page = load(role ? 'src/app/app/admin/page.tsx' : pagePath, imports).default
   return { page, calls, components, campaign }
 }
 
@@ -70,29 +74,31 @@ function elements(tree) {
   return [tree, ...elements(tree.props?.children)]
 }
 
-test('force control exposes every administrator control for the requested community', async () => {
-  const { page, calls, components, campaign } = setup()
-  const tree = elements(await page({ params: Promise.resolve({ id: 'target' }) }))
-  for (const [name, component] of Object.entries(components)) {
-    assert.ok(tree.some(e => e.type === component), `${name} is reachable by an operator`)
+test('force control exposes every control through its own task and scopes queries to the requested community', async () => {
+  const visited = new Set()
+  for (const group of navigation.adminGroups(modules.MODULES.map(m => m.id), false)) {
+    for (const task of group.tasks) {
+      const { page, calls, components, campaign } = setup()
+      const tree = elements(await page({ params: Promise.resolve({ id: 'target' }), searchParams: Promise.resolve({ group: group.id, task: task.id }) }))
+      for (const [name, component] of Object.entries(components)) if (tree.some(e => e.type === component)) visited.add(name)
+      if (task.id === 'prayer') assert.equal(tree.find(e => e.type === components.PrayerSettings).props.campaigns[0], campaign)
+      if (task.id === 'reset') assert.equal(tree.find(e => e.type === components.ResetTalentsButton).props.communityId, 'target')
+      for (const call of calls.filter(c => !['system_operators', 'communities'].includes(c.table))) {
+        assert.ok(call.filters.some(([key, value]) => key === 'community_id' && value === 'target'), call.table)
+      }
+    }
   }
-  const prayer = tree.find(e => e.type === components.PrayerSettings)
-  assert.equal(prayer.props.communityId, 'target')
-  assert.equal(prayer.props.campaigns[0], campaign)
-  assert.equal(tree.find(e => e.type === components.ResetTalentsButton).props.communityId, 'target')
-  assert.equal(tree.find(e => e.type === components.CellManager).props.cells[0].id, 'cell')
-  for (const call of calls.filter(c => !['system_operators', 'communities'].includes(c.table))) {
-    assert.ok(call.filters.some(([key, value]) => key === 'community_id' && value === 'target'), call.table)
-  }
+  assert.equal(visited.size, Object.keys(setup().components).length)
 })
 
-test('disabled modules hide their controls and skip their queries', async () => {
+test('landing skips expensive queries and disabled or mismatched tasks cannot render controls', async () => {
   const { page, calls, components } = setup({ enabled: [] })
   const tree = elements(await page({ params: Promise.resolve({ id: 'target' }) }))
-  for (const name of ['PrayerSettings', 'CellManager', 'ResetTalentsButton', 'TalentPolicyManager', 'AdminShepherdManager']) {
-    assert.ok(!tree.some(e => e.type === components[name]), name)
+  assert.ok(!tree.some(e => Object.values(components).includes(e.type)))
+  assert.ok(!calls.some(c => ['community_memberships', 'prayer_campaigns', 'cells', 'talent_policies', 'shepherd_relationships'].includes(c.table)))
+  for (const query of [{ group: 'talents', task: 'reset' }, { group: 'people', task: 'cells' }, { group: 'appearance', task: 'members' }]) {
+    await assert.rejects(page({ params: Promise.resolve({ id: 'target' }), searchParams: Promise.resolve(query) }), /redirect/)
   }
-  assert.ok(!calls.some(c => ['prayer_campaigns', 'cells', 'talent_policies', 'shepherd_relationships'].includes(c.table)))
 })
 
 test('nonoperators cannot load community controls and prayer query errors are not treated as empty settings', async () => {
@@ -100,7 +106,23 @@ test('nonoperators cannot load community controls and prayer query errors are no
   await denied.page({ params: Promise.resolve({ id: 'target' }) })
   assert.equal(denied.calls.map(c => c.table).join(','), 'system_operators')
   const failed = setup({ prayerError: { message: 'unavailable' } })
-  await assert.rejects(failed.page({ params: Promise.resolve({ id: 'target' }) }), error => error.digest.startsWith('FL-'))
+  await assert.rejects(failed.page({ params: Promise.resolve({ id: 'target' }), searchParams: Promise.resolve({ group: 'prayer', task: 'prayer' }) }), error => error.digest.startsWith('FL-'))
+})
+
+test('all module combinations preserve dependencies and stored notification settings remain reachable', () => {
+  const ids = modules.MODULES.map(m => m.id)
+  for (let mask = 0; mask < 2 ** ids.length; mask++) {
+    const enabled = ids.filter((_, i) => mask & (1 << i))
+    const groups = navigation.adminGroups(enabled, false)
+    const tasks = groups.flatMap(group => group.tasks.map(task => task.id))
+    assert.equal(tasks.includes('cells'), enabled.includes('cell'))
+    assert.equal(tasks.includes('shepherd'), enabled.includes('shepherd'))
+    assert.equal(tasks.includes('reset'), enabled.includes('talent') && enabled.includes('checklist'))
+    assert.equal(tasks.includes('prayer'), enabled.includes('prayer') && enabled.includes('checklist'))
+    assert.equal(tasks.includes('notifications'), enabled.includes('notifications'))
+    assert.ok(navigation.adminGroups(enabled, true).flatMap(group => group.tasks).some(task => task.id === 'notifications'))
+  }
+  assert.equal(navigation.adminHref('/app/admin', 'people', 'members'), '/app/admin?group=people&task=members')
 })
 
 test('module admin guard permits an operator without membership, denies outsiders and disabled modules', async () => {
@@ -145,4 +167,14 @@ test('bonus writes refresh operator pages as well as administrator pages', async
   assert.ok((await actions.createBonusPolicy('target', '기도', 10, '2026-12-01', '2026-12-31', '2026-12-31T23:59:59+09:00', 'Bonus')).success)
   assert.ok((await actions.deleteBonusPolicy('policy', 'target')).success)
   assert.equal(refreshed.join(','), '/app:layout,/app:layout')
+})
+
+test('community administrators keep distinct role controls and ordinary members cannot load controls', async () => {
+  for (const role of ['admin', 'sub_admin', 'member']) {
+    const { page, calls, components } = setup({ role })
+    const tree = elements(await page({ searchParams: Promise.resolve({ group: 'people', task: 'members' }) }))
+    assert.equal(tree.some(e => e.type === components.ChangeRoleButton), role === 'admin')
+    assert.equal(tree.some(e => e.type === components.RemoveMemberButton), role !== 'member')
+    if (role === 'member') assert.equal(calls.length, 1)
+  }
 })

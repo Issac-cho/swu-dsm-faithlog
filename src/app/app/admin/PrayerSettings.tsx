@@ -1,5 +1,7 @@
 'use client'
 
+import { useUnsavedChanges } from './useUnsavedChanges'
+
 import { callAction } from '@/lib/client-action'
 
 import { useState, useTransition } from 'react'
@@ -11,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import Link from 'next/link'
 
-export default function PrayerSettings({ communityId, campaigns }: { communityId: string; campaigns: PrayerCampaign[] }) {
+export default function PrayerSettings({ communityId, campaigns, notificationHref = "?group=messages&task=notifications" }: { communityId: string; campaigns: PrayerCampaign[]; notificationHref?: string }) {
   const [id, setId] = useState(campaigns[0]?.id || '')
   const current = campaigns.find(c => c.id === id)
   const [start, setStart] = useState(current?.start_date || '')
@@ -20,6 +22,7 @@ export default function PrayerSettings({ communityId, campaigns }: { communityId
   const [message, setMessage] = useState('')
   const [pending, startTransition] = useTransition()
   const router = useRouter()
+  const markSaved = useUnsavedChanges(JSON.stringify([id, start, end, hours]))
   return <Card><CardHeader><CardTitle>일천번제 설정</CardTitle></CardHeader><CardContent>
     <form className="space-y-4" onSubmit={e => {
       e.preventDefault()
@@ -28,6 +31,7 @@ export default function PrayerSettings({ communityId, campaigns }: { communityId
         try {
           const result = await callAction(() => savePrayerCampaign(communityId, id || null, start, end, hours))
           if (result.error) { setMessage(result.error); return }
+          markSaved()
           setMessage('일천번제 설정을 저장했습니다.')
           router.refresh()
         } catch { setMessage('저장하지 못했습니다. 연결을 확인해주세요.') }
@@ -46,7 +50,7 @@ export default function PrayerSettings({ communityId, campaigns }: { communityId
         <Button type="submit">{pending ? '저장 중…' : '일천번제 설정 저장'}</Button>
       </fieldset>
       <p className="text-xs text-muted-foreground">차수의 기간은 겹칠 수 없습니다. 기록이 있는 날짜를 기간에서 제외할 수 없습니다.</p>
-      <p className="text-sm">기도 예약 알림은 공동체 기능에서 알림을 켠 뒤 <Link href="#notifications" className="underline">알림 관리</Link>에서 설정하세요.</p>
+      <p className="text-sm">기도 예약 알림은 공동체 기능에서 알림을 켠 뒤 <Link href={notificationHref} className="underline">알림 관리</Link>에서 설정하세요.</p>
       <p role="status" className="text-sm">{message}</p>
     </form>
   </CardContent></Card>

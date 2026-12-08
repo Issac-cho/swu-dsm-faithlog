@@ -1,5 +1,7 @@
 'use client'
 
+import { useUnsavedChanges } from './useUnsavedChanges'
+
 import { callAction } from '@/lib/client-action'
 
 import { useState, useTransition } from 'react'
@@ -17,6 +19,7 @@ export default function DashboardEditor({ communityId, modules, initialLayout }:
   const [message, setMessage] = useState('')
   const [pending, startTransition] = useTransition()
   const router = useRouter()
+  const markSaved = useUnsavedChanges(JSON.stringify(layout))
   const preview = visibleDashboardCards(layout, modules)
 
   return <Card id="dashboard-editor" className="scroll-mt-20">
@@ -48,6 +51,8 @@ export default function DashboardEditor({ communityId, modules, initialLayout }:
           </div>
         })}
       </fieldset>
+      <details className="space-y-3">
+        <summary className="min-h-11 cursor-pointer py-3 font-medium">미리보기 펼치기</summary>
       <section aria-label="대시보드 배치 미리보기" className="space-y-3 rounded-md bg-muted/40 p-4">
         <h3 className="font-semibold">배치 미리보기</h3>
         <p className="text-sm text-muted-foreground">현재 켜진 기능을 기준으로 표시합니다. 실제 기록과 수치는 회원마다 다릅니다.</p>
@@ -59,10 +64,12 @@ export default function DashboardEditor({ communityId, modules, initialLayout }:
         </div>
         {preview.length === 0 && <p className="text-sm text-muted-foreground">표시할 카드가 없습니다. 회원은 메뉴에서 사용 중인 기능에 접근할 수 있습니다.</p>}
       </section>
+      </details>
       <Button disabled={pending} onClick={() => startTransition(async () => {
         try {
           const result = await callAction(() => updateDashboardLayout(communityId, layout))
           if (result.error) { setMessage(result.error); return }
+          markSaved()
           setMessage('대시보드 구성을 저장했습니다.')
           router.refresh()
         } catch { setMessage('저장하지 못했습니다. 연결을 확인하고 다시 시도해주세요.') }

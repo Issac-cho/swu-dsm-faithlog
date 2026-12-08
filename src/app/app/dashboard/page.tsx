@@ -196,7 +196,7 @@ export default async function DashboardPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h1 className="text-2xl font-bold">대시보드</h1>
           <p className="text-muted-foreground">{community?.name} 공동체에서의 영성생활</p></div>
-        {isAdmin && <Link href="/app/admin#dashboard-editor" className="text-sm text-primary underline">대시보드 편집</Link>}
+        {isAdmin && <Link href="/app/admin?group=appearance&task=dashboard" className="text-sm text-primary underline">대시보드 편집</Link>}
       </div>
       {modules.length === 0 ? <Card><CardHeader>
         <CardTitle>아직 추가된 기능이 없습니다</CardTitle>

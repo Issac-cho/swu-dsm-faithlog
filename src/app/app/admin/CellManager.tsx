@@ -1,5 +1,7 @@
 'use client'
 
+import { useUnsavedChanges } from './useUnsavedChanges'
+
 import { callAction } from '@/lib/client-action'
 
 import { trackAction } from '@/lib/analytics/client'
@@ -19,6 +21,7 @@ export default function CellManager({ cells }: { cells: Cell[] }) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
   const [isPending, startTransition] = useTransition()
+  useUnsavedChanges(editingId && editName !== cells.find(cell => cell.id === editingId)?.name ? editName : '')
 
   const handleEditClick = (cell: Cell) => {
     setEditingId(cell.id)
@@ -92,7 +95,7 @@ export default function CellManager({ cells }: { cells: Cell[] }) {
             </>
           ) : (
             <>
-              <span className="text-sm flex-1">{cell.name}</span>
+              <span className="text-sm min-w-0 flex-1 break-all">{cell.name}</span>
               <Button
                 size="icon"
                 variant="ghost"

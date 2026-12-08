@@ -1,5 +1,7 @@
 'use client'
 
+import { useUnsavedChanges } from './useUnsavedChanges'
+
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { callAction } from '@/lib/client-action'
@@ -18,6 +20,7 @@ export default function ThemeSettings({ communityId, communityName, initialTheme
   const [error, setError] = useState('')
   const [pending, startTransition] = useTransition()
   const router = useRouter()
+  const markSaved = useUnsavedChanges(selected)
 
   return <Card id="theme-settings">
     <style>{previewThemeCss()}</style>
@@ -40,6 +43,7 @@ export default function ThemeSettings({ communityId, communityName, initialTheme
             setError(result.error)
             return
           }
+          markSaved()
           setSaved(requested)
           setMessage('테마를 저장했습니다.')
           router.refresh()
@@ -47,14 +51,16 @@ export default function ThemeSettings({ communityId, communityName, initialTheme
       }} className="space-y-5">
         <fieldset disabled={pending || failed} className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           <legend className="sr-only">공동체 테마 선택</legend>
-          {THEME_IDS.map(theme => <label key={theme} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border p-3 has-checked:ring-2 has-checked:ring-ring has-disabled:cursor-default has-disabled:opacity-60">
+          {THEME_IDS.map(theme => <label key={theme} className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border p-2 has-checked:ring-2 has-checked:ring-ring has-disabled:cursor-default has-disabled:opacity-60">
             <input type="radio" name="community-theme" value={theme} checked={selected === theme}
               className="h-4 w-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               onChange={() => { setSelected(theme); setMessage(''); setError('') }} />
             <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded-full" style={{ backgroundColor: PALETTES[theme].primary }} />
-            <span className="text-sm">{THEME_NAMES[theme]}</span>
+            <span className="whitespace-nowrap text-sm">{THEME_NAMES[theme]}</span>
           </label>)}
         </fieldset>
+        <details className="space-y-3">
+          <summary className="min-h-11 cursor-pointer py-3 font-medium">미리보기 펼치기</summary>
         <section aria-label={THEME_NAMES[selected] + ' 테마 미리보기'} data-theme-preview={selected}
           className="space-y-4 rounded-lg border bg-background p-4 text-foreground">
           <h3 className="font-semibold">미리보기 · {THEME_NAMES[selected]}</h3>
@@ -77,6 +83,7 @@ export default function ThemeSettings({ communityId, communityName, initialTheme
             </div>
           </div>
         </section>
+        </details>
         <Button type="submit" disabled={pending || failed || selected === saved}>{pending ? '저장 중…' : '테마 저장'}</Button>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <p role="status" className="text-sm text-muted-foreground">{message}</p>
