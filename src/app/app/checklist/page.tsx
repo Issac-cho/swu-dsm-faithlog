@@ -1,3 +1,4 @@
+import { checkServerRead } from '@/lib/server-errors'
 import PrayerInput from '../prayer/PrayerInput'
 import { validDate } from '@/lib/prayer'
 import { requireCommunityModule } from '@/lib/community-modules-server'
@@ -34,7 +35,7 @@ export default async function ChecklistPage({
   const { data: prayerCampaigns, error: prayerError } = hasModule(modules, 'prayer')
     ? await supabase.from('prayer_campaigns').select('*').eq('community_id', membership.community_id)
     : { data: [], error: null }
-  if (prayerError) throw new Error('일천번제 기간을 불러오지 못했습니다.')
+  checkServerRead('page.app.checklist.prayerError', prayerError)
 
   // Only prayer can be edited outside the usual seven-day checklist window.
   const requestedDate = resolvedParams.date
@@ -47,7 +48,7 @@ export default async function ChecklistPage({
   const { data: prayerRecord, error: prayerRecordError } = prayerCampaign
     ? await supabase.from('prayer_records').select('minutes').eq('campaign_id', prayerCampaign.id).eq('user_id', user.id).eq('record_date', date).maybeSingle()
     : { data: null, error: null }
-  if (prayerRecordError) throw new Error('기도 시간을 불러오지 못했습니다.')
+  checkServerRead('page.app.checklist.prayerRecordError', prayerRecordError)
 
   // Get active membership
 
@@ -81,7 +82,7 @@ export default async function ChecklistPage({
     .eq('user_id', user.id)
     .eq('record_date', date)
 
-  if (recordsError) throw new Error('체크리스트 기록을 불러오지 못했습니다.')
+  checkServerRead('page.app.checklist.recordsError', recordsError)
 
   const recordsMap = records?.reduce((acc, record) => {
     acc[record.checklist_item_id] = record

@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   if (!secret || !timingSafeEqual(createHash('sha256').update(auth).digest(), createHash('sha256').update(`Bearer ${secret}`).digest())) {
     return new Response(null, { status: 401 })
   }
-  if (!pushConfigured()) return Response.json({ error: '알림 서버 설정이 필요합니다.' }, { status: 503 })
+  if (!pushConfigured()) return Response.json(actionFailure('cron.configuration', { code: 'INVALID_CONFIGURATION' }), { status: 503 })
   const db = notificationAdmin()
   const { error } = await db.rpc('enqueue_prayer_notifications')
   if (error) return Response.json(actionFailure('cron.enqueue_prayer_notifications', error), { status: 503 })

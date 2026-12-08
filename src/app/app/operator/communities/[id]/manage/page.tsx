@@ -1,3 +1,4 @@
+import { checkServerRead } from '@/lib/server-errors'
 import PrayerSettings from '@/app/app/admin/PrayerSettings'
 import NotificationSettings from '@/app/app/admin/NotificationSettings'
 import { pushConfigured } from '@/lib/notifications-server'
@@ -53,11 +54,11 @@ export default async function OperatorCommunityManagePage({ params }: { params: 
   const { data: notificationSchedule, error: notificationError } = await supabase.from('notification_schedules')
     .select('community_id,campaign_id,times,start_time,interval_hours,messages,enabled').eq('community_id', communityId).maybeSingle()
   const { data: notificationSummary, error: summaryError } = await supabase.rpc('notification_summary', { p_community: communityId })
-  if (notificationError || summaryError) throw new Error('알림 설정을 읽지 못했습니다. 알림 DB 마이그레이션을 확인해주세요.')
+  checkServerRead('page.app.operator.communities.id.manage.notificationError', notificationError || summaryError)
   const { data: prayerCampaigns, error: prayerError } = hasModule(modules, 'prayer')
     ? await supabase.from('prayer_campaigns').select('*').eq('community_id', communityId).order('start_date', { ascending: false })
     : { data: [], error: null }
-  if (prayerError) throw new Error('일천번제 설정을 불러오지 못했습니다. DB 마이그레이션을 확인해주세요.')
+  checkServerRead('page.app.operator.communities.id.manage.prayerError', prayerError)
   const dashboardLayout = await getDashboardLayout(supabase, communityId)
 
   // Fetch cells

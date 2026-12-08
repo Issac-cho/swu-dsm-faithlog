@@ -1,3 +1,4 @@
+import { logServerFailure } from '@/lib/server-errors'
 import { requireCommunityModule } from '@/lib/community-modules-server'
 import { canViewMemberHistory, hasModule } from '@/lib/community-modules'
 import { Card, CardContent } from '@/components/ui/card'
@@ -54,7 +55,7 @@ export default async function DirectoryPage() {
       })
     } else {
       if (rpcError) {
-        console.error('[DirectoryPage] get_community_member_talent_totals failed, falling back:', rpcError)
+        logServerFailure('directory.talent_totals.read', rpcError, undefined, '/app/directory')
       }
       // Fallback in case RPC is not yet created in DB
       const { data: transactions } = await supabase

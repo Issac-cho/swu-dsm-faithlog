@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
-const { actionErrors, clientAction } = require('./helpers/action-errors.cjs')
+const { actionErrors, clientAction, errorRecord } = require('./helpers/action-errors.cjs')
 
 function load(file, imports = {}, logs = []) {
   const context = { exports: {}, Error, crypto: require('node:crypto').webcrypto, console: { error: value => logs.push(JSON.parse(value)) }, require: name => {
@@ -12,6 +12,11 @@ function load(file, imports = {}, logs = []) {
     if (name === '@/lib/client-action') return clientAction
     if (name === 'server-only') return {}
     if (name in imports) return imports[name]
+    if (name === './error-record') return errorRecord
+    if (name === 'next/server') return { after() {} }
+    if (name === './error-store' || name === '@/lib/error-store') return { persistErrorRecord: async () => true }
+    if (name === '@/lib/client-errors') return { reportClientError() {} }
+    if (name === 'react') return require(name)
     throw new Error(`Unexpected import: ${name}`)
   } }
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
@@ -84,12 +89,13 @@ test('community context redirects only for real absence, never for a failed memb
   await assert.rejects(context.getCommunityModules(client, 'community'), error => error.digest.startsWith('FL-temporary-'))
 })
 
-test('request hook logs digest and route template without request headers or query strings', () => {
+test('request hook logs digest and route template without request headers or query strings', async () => {
   const logs = []
   const errors = load('src/lib/server-errors.ts', {}, logs)
-  const { onRequestError } = load('src/instrumentation.ts', { '@/lib/server-errors': errors })
-  onRequestError({ digest: '12345', message: 'private memo' }, { path: '/app?token=secret', headers: { cookie: 'secret' } }, { routeType: 'render', routePath: '/app/dashboard' })
-  assert.equal(logs[0].reference, '12345')
+  const { onRequestError } = load('src/instrumentation.ts', { '@/lib/server-errors': errors }, logs)
+  await onRequestError({ digest: '12345', message: 'private memo' }, { path: '/app?token=secret', headers: { cookie: 'secret' } }, { routeType: 'render', routePath: '/app/dashboard' })
+  assert.equal(logs[0].digest, '12345')
+  assert.match(logs[0].reference, /^FL-unexpected-/)
   assert.equal(logs[0].route, '/app/dashboard')
   assert.doesNotMatch(JSON.stringify(logs), /private memo|secret/)
 })
@@ -117,7 +123,7 @@ test('weekly read failure renders local recovery without showing zero progress o
 test('recovery screen never renders exception messages and keeps the log reference visible', () => {
   const { renderToStaticMarkup } = require('react-dom/server')
   const Recovery = load('src/components/ErrorRecovery.tsx', { 'react/jsx-runtime': require('react/jsx-runtime') }).default
-  const html = renderToStaticMarkup(Recovery({ error: { message: 'private database text', digest: 'FL-configuration-example' }, retry() {} }))
+  const html = renderToStaticMarkup(require('react').createElement(Recovery, { error: { message: 'private database text', digest: 'FL-configuration-example' }, retry() {} }))
   assert.match(html, /서비스 설정|FL-configuration-example/)
   assert.doesNotMatch(html, /private database text/)
 })

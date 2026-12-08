@@ -1,3 +1,4 @@
+import { checkServerRead } from '@/lib/server-errors'
 import { getCommunityModules } from '@/lib/community-modules-server'
 import { hasModule } from '@/lib/community-modules'
 import { createClient } from '@/utils/supabase/server'
@@ -34,13 +35,13 @@ export default async function SettingsPage() {
     ? await supabase.from('notification_preferences').select('enabled').eq('community_id', membership.community_id)
       .eq('user_id', user.id).eq('kind', 'community_prayer').maybeSingle()
     : { data: null, error: null }
-  if (notificationError) throw new Error('알림 수신 설정을 읽지 못했습니다. 알림 DB 마이그레이션을 확인해주세요.')
+  checkServerRead('page.app.settings.notificationError', notificationError)
   const { data: globalPreferences, error: globalError } = await supabase.from('notification_global_preferences').select('personal_enabled,operator_enabled').eq('user_id', user.id).maybeSingle()
   const { data: allMemberships, error: membershipsError } = await supabase.from('community_memberships').select('community_id,community:communities(name)').eq('user_id', user.id)
   const ids = (allMemberships || []).map(m => m.community_id)
   const { data: communityPreferences, error: preferencesError } = await supabase.from('notification_preferences').select('community_id,enabled').eq('user_id', user.id).eq('kind', 'community_announcement')
   const { data: communityModules, error: modulesError } = ids.length ? await supabase.from('community_modules').select('community_id,enabled_modules').in('community_id', ids) : { data: [], error: null }
-  if (globalError || membershipsError || preferencesError || modulesError) throw new Error('추가 알림 수신 설정을 읽지 못했습니다. DB 마이그레이션을 확인해주세요.')
+  checkServerRead('page.app.settings.globalError', globalError || membershipsError || preferencesError || modulesError)
   const announcementCommunities = (allMemberships || []).map(m => ({ id: m.community_id,
     name: ((Array.isArray(m.community) ? m.community[0] : m.community) as { name: string } | null)?.name || '공동체',
     active: (communityModules || []).some(c => c.community_id === m.community_id && c.enabled_modules.includes('notifications')),

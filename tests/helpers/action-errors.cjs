@@ -3,18 +3,24 @@ const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
 
-function load(file, imports = {}, logs = []) {
-  const scope = { exports: {}, Error, crypto: require('node:crypto').webcrypto,
+function load(file, imports = {}, logs = [], globals = {}) {
+  const scope = { exports: {}, Error, URLSearchParams, crypto: require('node:crypto').webcrypto,
     console: { error: value => logs.push(JSON.parse(value)) }, require: name => {
       if (name === 'server-only') return {}
       if (name in imports) return imports[name]
+      if (name === './error-record' || name === '@/lib/error-record') return errorRecord
+      if (name === 'next/server') return { after() {} }
+      if (name === './error-store' || name === '@/lib/error-store') return { persistErrorRecord: async () => true }
+      if (name === './client-errors') return clientErrors
       throw new Error(`Unexpected import: ${name}`)
-    } }
+    }, ...globals }
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, scope)
   return scope.exports
 }
+const errorRecord = load('src/lib/error-record.ts')
+const clientErrors = load('src/lib/client-errors.ts')
 function actionErrorsWithLogs(logs = []) {
   return load('src/lib/action-errors.ts', {
     './server-errors': load('src/lib/server-errors.ts', {}, logs),
@@ -23,4 +29,4 @@ function actionErrorsWithLogs(logs = []) {
     } },
   })
 }
-module.exports = { load, actionErrorsWithLogs, actionErrors: actionErrorsWithLogs(), clientAction: load('src/lib/client-action.ts') }
+module.exports = { load, errorRecord, actionErrorsWithLogs, actionErrors: actionErrorsWithLogs(), clientAction: load('src/lib/client-action.ts'), serverErrors: load('src/lib/server-errors.ts') }

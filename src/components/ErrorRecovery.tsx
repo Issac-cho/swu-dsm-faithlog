@@ -1,7 +1,14 @@
 'use client'
 
+import { useEffect, useState } from 'react'
+import { reportClientError } from '@/lib/client-errors'
+
 export default function ErrorRecovery({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
-  const reference = error.digest
+  const [clientReference] = useState(() => `FL-unexpected-${crypto.randomUUID()}`)
+  useEffect(() => {
+    reportClientError('browser.render', error, clientReference)
+  }, [error, clientReference])
+  const reference = error.digest || clientReference
   const configuration = reference?.startsWith('FL-configuration-')
   return <section role="alert" style={{ maxWidth: 520, margin: '12vh auto', padding: 24, fontFamily: 'system-ui, sans-serif', lineHeight: 1.7 }}>
     <h1 style={{ fontSize: 24, fontWeight: 700 }}>정보를 불러오지 못했습니다</h1>

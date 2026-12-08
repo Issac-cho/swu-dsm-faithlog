@@ -1,3 +1,4 @@
+import { logServerFailure } from '@/lib/server-errors'
 import { requireCommunityModule } from '@/lib/community-modules-server'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { startOfWeek, format } from 'date-fns'
@@ -38,7 +39,7 @@ export default async function ReflectionPage() {
     .limit(100)
 
   if (allReflectionsError) {
-    console.error('Error fetching all reflections:', allReflectionsError)
+    logServerFailure('reflection.community.read', allReflectionsError, undefined, '/app/reflection')
   }
 
   return (

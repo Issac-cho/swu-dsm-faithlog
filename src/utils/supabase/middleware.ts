@@ -6,7 +6,7 @@ export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
   })
-  if (request.nextUrl.pathname === '/api/cron/notifications' || request.nextUrl.pathname === '/sw.js') return supabaseResponse
+  if (request.nextUrl.pathname === '/api/cron/notifications' || request.nextUrl.pathname === '/api/cron/errors' || request.nextUrl.pathname === '/api/errors' || request.nextUrl.pathname === '/sw.js') return supabaseResponse
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -32,7 +32,7 @@ export async function updateSession(request: NextRequest) {
   // This will refresh session if expired
   // Log refresh failures here, but let the page read surface its recoverable error UI.
   // Throwing in middleware bypasses the App Router error boundaries.
-  try { await readAuthUser(supabase) } catch { /* The server read has already logged its reference. */ }
+  try { await readAuthUser(supabase, 'middleware.auth') } catch { /* The server read has already logged its reference. */ }
 
   return supabaseResponse
 }

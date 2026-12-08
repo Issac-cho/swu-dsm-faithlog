@@ -1,3 +1,4 @@
+import { checkServerRead } from '@/lib/server-errors'
 import Link from 'next/link'
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
@@ -11,7 +12,7 @@ export default async function NotificationDetail({ params }: { params: Promise<{
   const { data: { user } } = await db.auth.getUser()
   if (!user) redirect(`/login?next=${encodeURIComponent(`/app/notifications/open?item=${id}`)}`)
   const { data: item, error } = await db.from('notification_items').select('id,kind,community_id,title,body,published_at,scheduled_at').eq('id', id).maybeSingle()
-  if (error) throw new Error('알림을 읽지 못했습니다. 잠시 후 다시 시도해주세요.')
+  checkServerRead('page.app.notifications.detail.id.error', error)
   if (!item) redirect('/app/notifications/unavailable')
   const { data: community } = item.community_id ? await db.from('communities').select('name').eq('id', item.community_id).maybeSingle() : { data: null }
   const label = item.kind === 'personal' ? '개인 알림' : item.kind === 'operator_announcement' ? '운영자 알림' : `${community?.name || '공동체'} 공지`

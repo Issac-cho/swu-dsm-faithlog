@@ -1,3 +1,4 @@
+import { checkServerRead } from '@/lib/server-errors'
 import Link from 'next/link'
 import { requireCommunityModule } from '@/lib/community-modules-server'
 import { prayerTime, validDate, type PrayerCampaign } from '@/lib/prayer'
@@ -12,7 +13,7 @@ export default async function PrayerPage({ searchParams }: {
   const { supabase, membership } = await requireCommunityModule('prayer')
   const params = await searchParams
   const { data, error } = await supabase.from('prayer_campaigns').select('*').eq('community_id', membership.community_id).order('start_date', { ascending: false })
-  if (error) throw new Error('일천번제 설정을 불러오지 못했습니다. DB 마이그레이션과 연결을 확인해주세요.')
+  checkServerRead('page.app.prayer.error', error)
   const campaigns = (data || []) as PrayerCampaign[]
   const today = formatInTimeZone(new Date(), 'Asia/Seoul', 'yyyy-MM-dd')
   const campaign = campaigns.find(c => c.id === params.campaign) || campaigns.find(c => c.start_date <= today && c.end_date >= today) || campaigns[0]
@@ -21,7 +22,7 @@ export default async function PrayerPage({ searchParams }: {
   const end = params.end || (today < campaign.start_date ? campaign.start_date : today > campaign.end_date ? campaign.end_date : today)
   const validRange = validDate(start) && validDate(end) && start <= end && start >= campaign.start_date && end <= campaign.end_date
   const result = await supabase.rpc('prayer_summary', { p_campaign: campaign.id, p_start: validRange ? start : campaign.start_date, p_end: validRange ? end : campaign.end_date })
-  if (result?.error) throw new Error('기도 시간 합계를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.')
+  checkServerRead('page.app.prayer.result.error', result?.error)
   const summary = result?.data?.[0]
   const percent = summary ? Number(summary.community_minutes) / campaign.target_minutes * 100 : 0
   return <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-6">

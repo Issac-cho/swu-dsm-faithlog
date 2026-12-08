@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
-const { actionErrors, clientAction } = require('./helpers/action-errors.cjs')
+const { actionErrors, clientAction, serverErrors } = require('./helpers/action-errors.cjs')
 
 function load(file, imports) {
   const context = { exports: {}, require: name => {
@@ -12,6 +12,7 @@ function load(file, imports) {
     if (name === '@/lib/client-action') return clientAction
     if (name === 'react/jsx-runtime') return require(name)
     if (Object.hasOwn(imports, name)) return imports[name]
+    if (name === '@/lib/server-errors') return serverErrors
     throw new Error(`Unexpected import: ${name}`)
   } }
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
@@ -98,7 +99,7 @@ test('nonoperators cannot load community controls and prayer query errors are no
   await denied.page({ params: Promise.resolve({ id: 'target' }) })
   assert.equal(denied.calls.map(c => c.table).join(','), 'system_operators')
   const failed = setup({ prayerError: { message: 'unavailable' } })
-  await assert.rejects(failed.page({ params: Promise.resolve({ id: 'target' }) }), /일천번제 설정/)
+  await assert.rejects(failed.page({ params: Promise.resolve({ id: 'target' }) }), error => error.digest.startsWith('FL-'))
 })
 
 test('module admin guard permits an operator without membership, denies outsiders and disabled modules', async () => {

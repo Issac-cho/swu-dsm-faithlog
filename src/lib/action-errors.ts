@@ -1,10 +1,11 @@
 import 'server-only'
 import { unstable_rethrow } from 'next/navigation'
 import { failureKind, logServerFailure } from './server-errors'
+import type { ErrorCategory } from './error-record'
 
 export type ActionError = {
   error: string
-  code: 'validation' | 'authentication' | 'forbidden' | 'not_found' | 'conflict' | 'temporary' | 'configuration' | 'unexpected'
+  code: ErrorCategory
   reference?: string
   success?: never
   id?: never
@@ -43,9 +44,11 @@ export function isSignedOutError(error: { name?: string; code?: string }) {
 
 export function actionFailure(operation: string, error: unknown): ActionError {
   unstable_rethrow(error)
-  const info = typeof error === 'object' && error !== null ? error as { code?: string; message?: string; digest?: string } : {}
+  const info = typeof error === 'object' && error !== null ? error as { code?: string; message?: string; digest?: string; statusCode?: number } : {}
   let result: ActionError
-  if (info.code === 'P0001' && domainMessages[operation]?.includes(info.message || '')) {
+  if (['cron.send_push', 'device.test.send'].includes(operation) && [404, 410].includes(info.statusCode || 0)) {
+    result = { error: '기기의 푸시 구독이 만료되었습니다. 다시 등록해주세요.', code: 'not_found' }
+  } else if (info.code === 'P0001' && domainMessages[operation]?.includes(info.message || '')) {
     result = expectedActionError(info.message!)
   } else if (operation === 'login' && info.code === 'invalid_credentials') {
     result = { error: '이메일 또는 비밀번호를 확인해주세요.', code: 'authentication' }

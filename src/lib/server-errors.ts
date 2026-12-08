@@ -1,7 +1,10 @@
 import 'server-only'
+import { after } from 'next/server'
+import { ERROR_CATEGORIES, errorSeverity, safeErrorRoute, validReference, type ErrorCategory, type ErrorRecord, type ErrorSource } from './error-record'
+import { persistErrorRecord } from './error-store'
 
 type FailureKind = 'temporary' | 'configuration' | 'unexpected'
-type Diagnostic = { code?: unknown; status?: unknown; message?: unknown; details?: unknown; hint?: unknown; stack?: unknown; cause?: unknown; digest?: unknown }
+type Diagnostic = { code?: unknown; status?: unknown; statusCode?: unknown; message?: unknown; details?: unknown; hint?: unknown; stack?: unknown; cause?: unknown; digest?: unknown }
 
 function diagnostic(error: unknown): Diagnostic {
   return typeof error === 'object' && error !== null ? error : {}
@@ -12,7 +15,8 @@ export function failureKind(error: unknown): FailureKind {
   if (['42P01', '42703', '42883', '42501', 'PGRST202', 'PGRST204', 'INVALID_CONFIGURATION'].includes(String(code))) return 'configuration'
   if (/^(08|53|57)/.test(String(code)) || ['PGRST000', 'PGRST001', 'PGRST002', 'PGRST003', '57014'].includes(String(code))) return 'temporary'
   if (/fetch failed|timeout|network|failed to fetch/i.test(String(diagnostic(error).message))) return 'temporary'
-  if (typeof diagnostic(error).status === 'number' && Number(diagnostic(error).status) >= 500) return 'temporary'
+  const status = diagnostic(error).status ?? diagnostic(error).statusCode
+  if (typeof status === 'number' && (status >= 500 || status === 429)) return 'temporary'
   return 'unexpected'
 }
 
@@ -25,22 +29,40 @@ function safeDiagnostic(value: unknown) {
   return '[omitted: free-form diagnostic]'
 }
 
-export function logServerFailure(operation: string, error: unknown, reference?: string, route?: string, publicOutcome?: { code: string; message: string }) {
+export function buildServerFailure(operation: string, error: unknown, reference?: string, route?: string, publicOutcome?: { code: string; message: string }) {
   const info = diagnostic(error)
   const preservedKind = reference?.match(/^FL-(temporary|configuration|unexpected)-/)?.[1] as FailureKind | undefined
   const kind = preservedKind || failureKind(error)
-  const id = reference || `FL-${kind}-${crypto.randomUUID()}`
+  const id = validReference(reference) ? reference : `FL-${kind}-${crypto.randomUUID()}`
   const code = typeof info.code === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(info.code) ? info.code : undefined
-  console.error(JSON.stringify({
-    event: 'server_failure', timestamp: new Date().toISOString(), reference: id,
-    operation, route, kind, code, status: typeof info.status === 'number' ? info.status : undefined,
-    actionCode: publicOutcome?.code, publicMessage: publicOutcome?.message,
+  const category = ERROR_CATEGORIES.includes(publicOutcome?.code as ErrorCategory) ? publicOutcome!.code as ErrorCategory : kind
+  const source: ErrorSource = operation.startsWith('cron.') ? 'job' : operation.startsWith('device.') || operation === 'request.route' ? 'api'
+    : operation.startsWith('middleware.') || operation === 'request.proxy' ? 'middleware'
+    : publicOutcome || operation === 'request.action' ? 'action' : 'server'
+  const record: ErrorRecord = {
+    version: 1, event: 'application_error', timestamp: new Date().toISOString(), reference: id,
+    digest: reference && !validReference(reference) && /^\d{1,20}$/.test(reference) ? reference : undefined,
+    source, category, severity: errorSeverity(category),
+    operation, route: route ? safeErrorRoute(route) : undefined, code,
+    status: typeof info.status === 'number' ? info.status : typeof info.statusCode === 'number' ? info.statusCode : undefined,
+    publicMessage: publicOutcome?.message,
     message: safeDiagnostic(info.message), details: safeDiagnostic(info.details), hint: safeDiagnostic(info.hint),
     cause: info.cause ? safeDiagnostic(diagnostic(info.cause).message) : undefined,
     // Keep source locations, excluding the exception message and arbitrary stack text.
-    stack: typeof info.stack === 'string' ? info.stack.split('\n').filter(line => /^\s+at /.test(line)).slice(0, 12).map(line => line.replace(/https?:\/\/[^\s)]+/g, '[url]')) : undefined,
-  }))
-  return id
+    stack: typeof info.stack === 'string' ? info.stack.split('\n').filter(line => /^\s+at /.test(line)).slice(0, 12).map(line => line.replace(/https?:\/\/[^\s)]+/g, '[url]').slice(0, 500)) : undefined,
+  }
+  return record
+}
+
+export function logServerFailure(operation: string, error: unknown, reference?: string, route?: string, publicOutcome?: { code: string; message: string }) {
+  const record = buildServerFailure(operation, error, reference, route, publicOutcome)
+  console.error(JSON.stringify(record))
+  try {
+    after(() => persistErrorRecord(record).then(() => {}))
+  } catch {
+    console.error(JSON.stringify({ event: 'error_capture_failed', reference: record.reference, reason: 'schedule_unavailable' }))
+  }
+  return record.reference
 }
 
 export function failServerRead(operation: string, error: unknown): never {

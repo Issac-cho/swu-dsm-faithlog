@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   const { data: { user }, error: authError } = await client.auth.getUser()
   if (authError && !isSignedOutError(authError)) return Response.json(actionFailure('device.auth', authError), { status: 503 })
   if (!user) return Response.json({ error: '로그인이 필요합니다.' }, { status: 401 })
-  if (!pushConfigured()) return Response.json({ error: '알림 서버 설정이 필요합니다.' }, { status: 503 })
+  if (!pushConfigured()) return Response.json(actionFailure('device.configuration', { code: 'INVALID_CONFIGURATION' }), { status: 503 })
   const raw = await request.text()
   if (raw.length > 5000) return new Response(null, { status: 413 })
   let body

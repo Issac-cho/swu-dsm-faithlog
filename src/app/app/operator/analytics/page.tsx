@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { formatInTimeZone } from 'date-fns-tz'
+import ErrorLogPanel, { type ErrorLogFilters } from './ErrorLogPanel'
+import { readAuthUser } from '@/lib/auth-server'
+import { checkServerRead } from '@/lib/server-errors'
 import { createClient } from '@/utils/supabase/server'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
@@ -35,13 +37,14 @@ type Summary = {
 }
 
 export default async function AnalyticsPage({ searchParams }: {
-  searchParams: Promise<{ days?: string }>
+  searchParams: Promise<{ days?: string } & ErrorLogFilters>
 }) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await readAuthUser(supabase)
   if (!user) redirect('/login')
-  const { data: operator } = await supabase.from('system_operators')
+  const { data: operator, error: operatorError } = await supabase.from('system_operators')
     .select('user_id').eq('user_id', user.id).maybeSingle()
+  checkServerRead('operator.analytics.authorization', operatorError)
   if (!operator) redirect('/app/dashboard')
   const params = await searchParams
   const days = [7, 30, 90].includes(Number(params.days)) ? Number(params.days) : 30
@@ -93,16 +96,10 @@ export default async function AnalyticsPage({ searchParams }: {
               <tbody>{summary.daily.map(row => <tr key={row.day} className="border-b"><td className="p-2">{row.day}</td><td>{row.visitors}명</td><td>{row.views}회</td><td>{row.failures}회</td></tr>)}</tbody>
             </table></div>
           </section>
-          <section className="space-y-3">
-            <h2 className="text-lg font-semibold">최근 실패 · 최대 30건</h2>
-            <ul className="space-y-2 text-sm">{summary.recent_failures.map((row, index) => <li key={index}>
-              {formatInTimeZone(row.created_at, 'Asia/Seoul', 'MM/dd HH:mm')} · {labels[row.page] || row.page} · {labels[row.name]} · {labels[row.detail] || row.detail}
-            </li>)}</ul>
-            {!summary.recent_failures.length && <p className="text-sm text-muted-foreground">기록된 실패가 없습니다.</p>}
-          </section>
           <p className="text-xs text-muted-foreground">기능 사용은 성공 결과를 기준으로 집계합니다. 방문자는 기간 내 중복을 제외합니다. 운영자 활동도 포함되며, 통신이 끊기거나 페이지를 바로 닫으면 일부 이벤트가 누락될 수 있습니다.</p>
         </>
       )}
+      <ErrorLogPanel db={supabase} days={days} filters={params} />
     </div>
   )
 }
