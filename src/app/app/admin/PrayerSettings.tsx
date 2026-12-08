@@ -7,6 +7,7 @@ import { savePrayerCampaign } from '../prayer/actions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import Link from 'next/link'
 
 export default function PrayerSettings({ communityId, campaigns }: { communityId: string; campaigns: PrayerCampaign[] }) {
   const [id, setId] = useState(campaigns[0]?.id || '')
@@ -43,6 +44,7 @@ export default function PrayerSettings({ communityId, campaigns }: { communityId
         <Button type="submit">{pending ? '저장 중…' : '일천번제 설정 저장'}</Button>
       </fieldset>
       <p className="text-xs text-muted-foreground">차수의 기간은 겹칠 수 없습니다. 기록이 있는 날짜를 기간에서 제외할 수 없습니다.</p>
+      <p className="text-sm">기도 예약 알림은 공동체 기능에서 알림을 켠 뒤 <Link href="#notifications" className="underline">알림 관리</Link>에서 설정하세요.</p>
       <p role="status" className="text-sm">{message}</p>
     </form>
   </CardContent></Card>

@@ -1,0 +1,128 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const vm = require('node:vm')
+const ts = require('typescript')
+
+function load(file, imports = {}, globals = {}) {
+  const context = { exports: {}, require: name => {
+    if (Object.hasOwn(imports, name)) return imports[name]
+    throw new Error(`Unexpected import ${name}`)
+  }, URL, Intl, Response, ...globals }
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, context)
+  return context.exports
+}
+const helpers = load('src/lib/notifications.ts')
+test('schedule validates times and grapheme limits including emoji', () => {
+  const valid = { community_id: 'c', campaign_id: 'p', enabled: true, times: ['09:00', '21:30'], messages: [{ title: '🙏'.repeat(40), body: '함께 기도해요' }] }
+  assert.ok(helpers.validPrayerNotification(valid))
+  for (const times of [[], ['25:00'], ['9:00'], ['09:00', '09:00'], ['01:00', '02:00', '03:00', '04:00']]) {
+    assert.equal(helpers.validPrayerNotification({ ...valid, times }), false)
+  }
+  assert.equal(helpers.validPrayerNotification({ ...valid, messages: [{ title: '🙏'.repeat(41), body: 'text' }] }), false)
+  assert.equal(helpers.validPrayerNotification({ ...valid, messages: [{ title: ' ', body: 'text' }] }), false)
+})
+
+test('push endpoint validation rejects SSRF and malformed key material', () => {
+  const keys = { auth: 'a'.repeat(22), p256dh: 'b'.repeat(87) }
+  for (const endpoint of ['https://fcm.googleapis.com/fcm/send/a', 'https://web.push.apple.com/a', 'https://updates.push.services.mozilla.com/a']) {
+    assert.ok(helpers.validPushSubscription({ endpoint, keys }))
+  }
+  for (const endpoint of ['http://fcm.googleapis.com/a', 'https://127.0.0.1/a', 'https://fcm.googleapis.com.evil.test/a', 'https://evilpush.apple.com/a', 'https://user:pass@fcm.googleapis.com/a', 'https://fcm.googleapis.com:444/a']) {
+    assert.equal(helpers.validPushSubscription({ endpoint, keys }), false)
+  }
+  assert.equal(helpers.validPushSubscription({ endpoint: 'https://web.push.apple.com/a', keys: {} }), false)
+})
+
+test('invalid settings never reach RPC; successful writes refresh both admin surfaces', async () => {
+  const writes = [], refreshes = []
+  const actions = load('src/app/app/notifications/actions.ts', {
+    '@/lib/notifications': helpers,
+    '@/utils/supabase/server': { createClient: async () => ({ rpc: async (...args) => { writes.push(args); return { error: null } } }) },
+    'next/cache': { revalidatePath: path => refreshes.push(path) },
+  })
+  assert.ok((await actions.savePrayerNotification({})).error)
+  assert.equal(writes.length, 0)
+  assert.ok((await actions.savePrayerNotification({ community_id: 'c', campaign_id: 'p', times: ['21:00'], messages: helpers.DEFAULT_PRAYER_MESSAGES, enabled: true })).success)
+  assert.deepEqual(refreshes, ['/app/admin', '/app/operator/communities/c/manage'])
+})
+
+test('cron rejects missing and forged credentials before touching database', async () => {
+  let called = false
+  const route = load('src/app/api/cron/notifications/route.ts', {
+    'node:crypto': require('node:crypto'), '@/lib/notifications': helpers,
+    '@/lib/notifications-server': { notificationAdmin() { called = true }, pushConfigured: () => false },
+  }, { process: { env: { CRON_SECRET: 'secret' } } })
+  for (const value of ['', 'Bearer wrong']) {
+    assert.equal((await route.GET(new Request('https://example.test/api/cron/notifications', { headers: { authorization: value } }))).status, 401)
+  }
+  assert.equal(called, false)
+})
+
+test('authorized cron uses claimed snapshots and records provider outcomes', async () => {
+  const items = ['accepted', 'retry'].map(id => ({ id, token: 'claim', endpoint: 'https://web.push.apple.com/a', keys: {}, title: id,
+    body: 'message', campaign: 'campaign', round: id, expires_at: new Date(Date.now() + 60000).toISOString() }))
+  const finished = [], payloads = []
+  const route = load('src/app/api/cron/notifications/route.ts', {
+    'node:crypto': require('node:crypto'), '@/lib/notifications': helpers,
+    '@/lib/notifications-server': {
+      pushConfigured: () => true,
+      notificationAdmin: () => ({ rpc: async (name, args) => {
+        if (name === 'claim_notification_delivery') return { data: items.shift() || null }
+        if (name === 'finish_notification_delivery') finished.push(args)
+        return { error: null }
+      } }),
+      sendPush: async (_, payload) => { payloads.push(payload); if (payload.title === 'retry') throw new Error('busy') },
+      pushFailure: () => ({ result: 'retry', code: '503' }),
+    },
+  }, { process: { env: { CRON_SECRET: 'secret' } } })
+  const result = await route.GET(new Request('https://example.test/api/cron/notifications', { headers: { authorization: 'Bearer secret' } }))
+  assert.equal(result.status, 200)
+  assert.equal((await result.json()).processed, 2)
+  assert.deepEqual(finished.map(v => v.p_result).sort(), ['accepted', 'retry'])
+  assert.ok(payloads.every(v => v.url === '/app/notifications/open?campaign=campaign'))
+})
+
+test('device writes enforce origin and session before accessing server credentials', async () => {
+  let signedIn = false, touched = false
+  const route = load('src/app/api/notifications/device/route.ts', {
+    '@/utils/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: signedIn ? { id: 'user' } : null } }) } }) },
+    '@/lib/notifications': helpers,
+    '@/lib/notifications-server': { pushConfigured: () => { touched = true; return false } },
+  })
+  assert.equal((await route.POST(new Request('https://example.test/api/notifications/device', { method: 'POST', headers: { origin: 'https://evil.test' } }))).status, 403)
+  assert.equal((await route.POST(new Request('https://example.test/api/notifications/device', { method: 'POST', headers: { origin: 'https://example.test' } }))).status, 401)
+  assert.equal(touched, false)
+  signedIn = true
+  assert.equal((await route.POST(new Request('https://example.test/api/notifications/device', { method: 'POST', headers: { origin: 'https://example.test' } }))).status, 503)
+})
+
+test('service worker displays push and refuses cross-origin navigation', async () => {
+  const events = {}, shown = [], opened = []
+  const self = { location: { origin: 'https://faithlog.test' }, addEventListener: (name, fn) => { events[name] = fn },
+    registration: { showNotification: async (...args) => shown.push(args) },
+    clients: { matchAll: async () => [], openWindow: async url => opened.push(url) } }
+  vm.runInNewContext(fs.readFileSync('public/sw.js', 'utf8'), { self, URL })
+  let pending
+  events.push({ data: { json: () => ({ title: '기도 시간', body: '함께해요', url: '/app/settings' }) }, waitUntil: p => { pending = p } })
+  await pending
+  assert.equal(shown[0][0], '기도 시간')
+  events.notificationclick({ notification: { close() {}, data: { url: 'https://evil.test/app/settings' } }, waitUntil: p => { pending = p } })
+  await pending
+  assert.equal(opened[0], 'https://faithlog.test/app/dashboard')
+})
+
+test('installed web-push can sign and encrypt a notification without a network request', async () => {
+  const push = await import('web-push')
+  const crypto = require('node:crypto')
+  const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys()
+  const vapid = push.generateVAPIDKeys()
+  const request = push.generateRequestDetails({ endpoint: 'https://fcm.googleapis.com/fcm/send/test', keys: {
+    auth: crypto.randomBytes(16).toString('base64url'), p256dh: ecdh.getPublicKey().toString('base64url'),
+  } }, JSON.stringify({ title: 'test' }), { vapidDetails: { subject: 'mailto:test@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey }, TTL: 60 })
+  assert.ok(request.body.length > 0)
+  assert.ok(request.headers.Authorization)
+})

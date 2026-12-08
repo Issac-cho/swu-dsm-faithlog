@@ -22,6 +22,11 @@ function VerificationMessage() {
   )
 }
 
+function NotificationReturn() {
+  const params = useSearchParams()
+  return <input type="hidden" name="next" value={params.get('next') || ''} />
+}
+
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
@@ -44,6 +49,7 @@ export default function LoginPage() {
           <CardDescription>SWU-DSM-FaithLog 계정으로 로그인하세요</CardDescription>
         </CardHeader>
         <form action={handleSubmit}>
+          <Suspense fallback={null}><NotificationReturn /></Suspense>
           <CardContent className="space-y-4">
             <Suspense fallback={null}>
               <VerificationMessage />

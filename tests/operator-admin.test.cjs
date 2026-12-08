@@ -23,6 +23,7 @@ function setup({ operator = true, enabled = modules.MODULES.map(m => m.id), pray
   const calls = [], components = {}
   const campaign = { id: 'campaign', community_id: 'target', start_date: '2026-12-01', end_date: '2026-12-31', target_minutes: 600 }
   const supabase = {
+    rpc: async () => ({ data: [], error: null }),
     auth: { getUser: async () => ({ data: { user: { id: 'operator' } } }) },
     from(table) {
       const call = { table, filters: [] }; calls.push(call)
@@ -30,7 +31,7 @@ function setup({ operator = true, enabled = modules.MODULES.map(m => m.id), pray
         : table === 'communities' ? { name: 'Target', join_password: 'secret' }
         : table === 'community_memberships' ? [{ id: 'member', user_id: 'member', role: 'member', profile: { name: 'Member' } }]
         : table === 'prayer_campaigns' ? [campaign]
-        : table === 'cells' ? [{ id: 'cell', name: 'Cell' }] : []
+        : table === 'cells' ? [{ id: 'cell', name: 'Cell' }] : table === 'notification_schedules' ? null : []
       const query = new Proxy({}, { get: (_, key) => key === 'then'
         ? (resolve, reject) => Promise.resolve({ data, error: table === 'prayer_campaigns' ? prayerError : null }).then(resolve, reject)
         : (...args) => { if (key === 'eq') call.filters.push(args); return query } })
@@ -38,6 +39,7 @@ function setup({ operator = true, enabled = modules.MODULES.map(m => m.id), pray
     },
   }
   const imports = {
+    '@/lib/notifications-server': { pushConfigured: () => false },
     '@/lib/community-modules': modules,
     '@/lib/community-modules-server': { getCommunityModules: async () => enabled },
     '@/lib/dashboard-layout-server': { getDashboardLayout: async () => [] },
@@ -48,7 +50,7 @@ function setup({ operator = true, enabled = modules.MODULES.map(m => m.id), pray
     '@/components/ui/card': Object.fromEntries(['Card', 'CardContent', 'CardHeader', 'CardTitle'].map(n => [n, 'div'])),
     '@/components/ui/table': Object.fromEntries(['Table', 'TableBody', 'TableCell', 'TableHead', 'TableHeader', 'TableRow'].map(n => [n, 'div'])),
   }
-  for (const name of ['PrayerSettings', 'CellManager', 'ResetTalentsButton', 'DashboardEditor', 'ModuleManager', 'CreateCellForm', 'CellAssigner', 'AdminShepherdManager', 'TalentPolicyManager', 'CommunitySettings', 'RemoveMemberButton', 'ChangeRoleButton']) {
+  for (const name of ['NotificationSettings', 'PrayerSettings', 'CellManager', 'ResetTalentsButton', 'DashboardEditor', 'ModuleManager', 'CreateCellForm', 'CellAssigner', 'AdminShepherdManager', 'TalentPolicyManager', 'CommunitySettings', 'RemoveMemberButton', 'ChangeRoleButton']) {
     const component = () => null
     components[name] = component
     imports[`@/app/app/admin/${name}`] = { default: component }

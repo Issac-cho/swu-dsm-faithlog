@@ -4,6 +4,7 @@ import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import ProfileForm from './ProfileForm'
+import NotificationPreferences from './NotificationPreferences'
 import LeaveCommunityButton from './LeaveCommunityButton'
 import { UserCircle, Shield, Users } from 'lucide-react'
 
@@ -28,6 +29,11 @@ export default async function SettingsPage() {
     .order('created_at', { ascending: false }).limit(1).maybeSingle()
 
   const modules = membership ? await getCommunityModules(supabase, membership.community_id) : []
+  const { data: notificationPreference, error: notificationError } = membership
+    ? await supabase.from('notification_preferences').select('enabled').eq('community_id', membership.community_id)
+      .eq('user_id', user.id).eq('kind', 'community_prayer').maybeSingle()
+    : { data: null, error: null }
+  if (notificationError) throw new Error('알림 수신 설정을 읽지 못했습니다. 알림 DB 마이그레이션을 확인해주세요.')
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-2xl mx-auto">
@@ -51,6 +57,8 @@ export default async function SettingsPage() {
           />
         </CardContent>
       </Card>
+
+      <NotificationPreferences community={membership?.community_id || null} active={hasModule(modules, 'notifications')} initial={notificationPreference?.enabled || false} />
 
       {membership && (
         <Card>

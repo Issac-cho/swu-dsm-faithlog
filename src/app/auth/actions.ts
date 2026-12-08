@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
+import { detachPushDevice } from '@/lib/notifications-server'
 
 export async function login(formData: FormData) {
   const supabase = await createClient()
@@ -19,8 +20,10 @@ export async function login(formData: FormData) {
     return { error: error.message }
   }
 
+  await detachPushDevice()
   revalidatePath('/app/dashboard', 'layout')
-  redirect('/app/dashboard')
+  const next = formData.get('next')
+  redirect(typeof next === 'string' && /^\/app\/notifications\/open\?campaign=[0-9a-f-]{36}$/i.test(next) ? next : '/app/dashboard')
 }
 
 export async function signup(formData: FormData) {
@@ -47,12 +50,15 @@ export async function signup(formData: FormData) {
     return { error: error.message }
   }
 
+  await detachPushDevice()
   revalidatePath('/app/dashboard', 'layout')
   redirect('/app/dashboard')
 }
 
 export async function logout() {
   const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (user) await detachPushDevice(user.id)
   await supabase.auth.signOut()
   redirect('/login')
 }

@@ -48,6 +48,16 @@ export default function InstallGuidePage() {
           </CardContent>
         </Card>
 
+        <Card>
+          <CardHeader><CardTitle className="text-lg">🔔 기도 알림 받기</CardTitle></CardHeader>
+          <CardContent className="space-y-2 text-sm leading-relaxed">
+            <p>설치 후 로그인하고 <strong>내 정보 → 알림 설정</strong>에서 현재 기기를 등록한 다음 공동체 기도 알림 수신을 켜주세요. 테스트 알림으로 확인할 수 있습니다.</p>
+            <p>아이폰·아이패드는 <strong>iOS/iPadOS 16.4 이상</strong>에서 홈 화면 아이콘으로 앱을 실행한 뒤 알림을 허용해야 합니다.</p>
+            <p>Android는 Chrome을 권장합니다. 사이트·브라우저·휴대폰 알림을 허용해주세요. 삼성 인터넷은 기기에 따라 테스트로 수신 여부를 확인해주세요.</p>
+            <p>권한을 거부했다면 브라우저나 휴대폰 설정에서 알림을 허용해주세요. 소리와 도착 시각은 집중 모드·절전·네트워크의 영향을 받습니다.</p>
+          </CardContent>
+        </Card>
+
         <div className="flex justify-center pt-4">
           <Link href="/login" className={buttonVariants({ className: "w-full md:w-auto px-12" })}>
             로그인 화면으로 돌아가기

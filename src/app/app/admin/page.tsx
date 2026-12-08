@@ -1,4 +1,6 @@
 import PrayerSettings from './PrayerSettings'
+import NotificationSettings from './NotificationSettings'
+import { pushConfigured } from '@/lib/notifications-server'
 import DashboardEditor from '@/app/app/admin/DashboardEditor'
 import { getDashboardLayout } from '@/lib/dashboard-layout-server'
 import { getCommunityModules } from '@/lib/community-modules-server'
@@ -56,6 +58,10 @@ export default async function AdminPage() {
   const joinPassword = communityInfo?.join_password || ''
 
   const modules = await getCommunityModules(supabase, communityId)
+  const { data: notificationSchedule, error: notificationError } = await supabase.from('notification_schedules')
+    .select('community_id,campaign_id,times,messages,enabled').eq('community_id', communityId).maybeSingle()
+  const { data: notificationSummary, error: summaryError } = await supabase.rpc('notification_summary', { p_community: communityId })
+  if (notificationError || summaryError) throw new Error('알림 설정을 읽지 못했습니다. 알림 DB 마이그레이션을 확인해주세요.')
   const { data: prayerCampaigns, error: prayerError } = hasModule(modules, 'prayer')
     ? await supabase.from('prayer_campaigns').select('*').eq('community_id', communityId).order('start_date', { ascending: false })
     : { data: [], error: null }
@@ -109,6 +115,11 @@ export default async function AdminPage() {
       <ModuleManager key={modules.join(',')} communityId={communityId} enabled={modules} />
 
       {hasModule(modules, 'prayer') && <PrayerSettings key={JSON.stringify(prayerCampaigns)} communityId={communityId} campaigns={prayerCampaigns || []} />}
+
+      {(hasModule(modules, 'notifications') || notificationSchedule) && <NotificationSettings
+        key={JSON.stringify([notificationSchedule, modules])} communityId={communityId} initial={notificationSchedule}
+        campaigns={prayerCampaigns || []} active={hasModule(modules, 'notifications')} prayerActive={hasModule(modules, 'prayer')}
+        summary={notificationSummary || []} ready={pushConfigured()} />}
 
       <DashboardEditor key={JSON.stringify([modules, dashboardLayout])} communityId={communityId} modules={modules} initialLayout={dashboardLayout} />
 
