@@ -57,12 +57,15 @@ test('actions preserve database authorization, reject forged requests and never 
   assert.ok((await actions.previewNotificationAudience('operator_announcement', community, 'all')).error)
   assert.ok((await actions.setExtraNotificationPreference('personal', community, true)).error)
   assert.equal(writes.length, 0)
-  assert.ok((await actions.saveNotificationItem(valid)).success)
+  assert.ok((await actions.saveNotificationItem(valid)).error)
+  assert.equal(writes.length, 0)
+  const announcement = { ...valid, kind: 'operator_announcement', audience: 'all', repeat: null }
+  assert.ok((await actions.saveNotificationItem(announcement)).success)
   assert.equal(writes[0][0], 'save_notification_item')
-  assert.equal(writes[0][1].p_repeat, 3)
+  assert.equal(writes[0][1].p_repeat, null)
   const refreshed = refreshes.length
   fail = true
-  const error = await actions.saveNotificationItem(valid)
+  const error = await actions.saveNotificationItem(announcement)
   assert.ok(error.error)
   assert.equal(error.error.includes('private details'), false)
   assert.equal(refreshes.length, refreshed)
@@ -79,7 +82,8 @@ test('cron reserves independent work lanes and links new kinds to protected deta
           if (generated.has(args.p_kind)) return { data: null }
           generated.add(args.p_kind)
           return { data: { id, token: 'token', endpoint: 'https://web.push.apple.com/a', keys: {},
-            title: 'Message', body: 'test', round: args.p_kind, label: 'Label', item: args.p_kind === 'community_prayer' ? null : id,
+            title: 'Message', body: 'test', round: args.p_kind, label: 'Label', item: ['community_announcement', 'operator_announcement'].includes(args.p_kind) ? id : null,
+            event: ['checklist_reminder', 'cell_competition'].includes(args.p_kind) ? id : null,
             campaign: id, expires_at: new Date(Date.now() + 60000).toISOString() } }
         }
         if (name === 'finish_notification_delivery') finish.push(args)
@@ -89,9 +93,10 @@ test('cron reserves independent work lanes and links new kinds to protected deta
   }, { process: { env: { CRON_SECRET: 'secret' } } })
   const response = await route.GET(new Request('https://test.local/api/cron/notifications', { headers: { authorization: 'Bearer secret' } }))
   assert.equal(response.status, 200)
-  assert.equal(new Set(claims).size, 4)
-  assert.equal(finish.length, 4)
-  assert.equal(payloads.filter(p => p.url.includes('?item=')).length, 3)
+  assert.equal(new Set(claims).size, 5)
+  assert.equal(finish.length, 5)
+  assert.equal(payloads.filter(p => p.url.includes('?item=')).length, 2)
+  assert.equal(payloads.filter(p => p.url.includes('?event=')).length, 2)
   assert.equal(payloads.filter(p => p.url.includes('?campaign=')).length, 1)
 })
 

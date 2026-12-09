@@ -96,6 +96,7 @@ test('dashboard renders saved order and skips data requests for hidden or unavai
     rpc: async name => { queries.push(name); return { data: [], error: null } },
   }
   const page = load('src/app/app/dashboard/page.tsx', {
+    '@/lib/engagement-alarms': { rankCellTotals: cells => cells.map((cell, i) => ({ ...cell, rank: i + 1 })) },
     '@/lib/server-errors': { checkServerRead: (operation, error) => { if (error) throw error }, logServerFailure: () => 'FL-test' },
     '@/components/ReadFailureCard': { default: ({ title, reference }) => require('react').createElement('section', null, title, reference, '정보를 불러오지 못했습니다') },
     '@/lib/community-modules-server': { getCommunityContext: async () => ({

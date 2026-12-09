@@ -15,6 +15,9 @@ export type ActionError = {
 
 // Only exact, application-owned messages may cross the server boundary.
 const domainMessages: Record<string, readonly string[]> = {
+  saveChecklistAlarm: ['공동체 소속을 확인해주세요.', '시작 시각·주기·항목을 확인해주세요.', '체크리스트 사용이 중지되었습니다.'],
+  setRankAlarmPreference: ['공동체 소속을 확인해주세요.', '수신 설정을 확인해주세요.', '공동체 순위 알림을 사용할 수 없습니다.'],
+  saveRankAlarmSettings: ['관리자 권한이 없습니다.', '설정을 확인해주세요.', '알림·셀·달란트 기능을 켜주세요.'],
   updateCommunityTheme: ['관리자 권한이 없습니다.', '공동체를 찾을 수 없습니다.', '올바른 테마를 선택해주세요.'],
   createCommunityAction: ['로그인이 필요합니다.', '이미 소속된 공동체가 있습니다. 현재 소속을 확인해주세요.', '공동체 이름과 요청을 확인해주세요.', '이미 사용 중인 요청입니다. 현재 소속을 확인해주세요.'],
   toggleRecord: ['수정 가능한 기간이 아닙니다.', '공동체에서 이 기능의 사용을 중지했습니다.'],

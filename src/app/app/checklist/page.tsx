@@ -1,7 +1,10 @@
 import { checkServerRead } from '@/lib/server-errors'
 import PrayerInput from '../prayer/PrayerInput'
 import { validDate } from '@/lib/prayer'
-import { requireCommunityModule } from '@/lib/community-modules-server'
+import { requireCommunityModule, getCommunityModules } from '@/lib/community-modules-server'
+import { createClient } from '@/utils/supabase/server'
+import { validUuid } from '@/lib/notification-items'
+import { redirect, notFound } from 'next/navigation'
 import { hasModule } from '@/lib/community-modules'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import ChecklistItemComponent from './ChecklistItem'
@@ -13,11 +16,22 @@ import { format, subDays } from 'date-fns'
 export default async function ChecklistPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string }>
+  searchParams: Promise<{ date?: string; community?: string }>
 }) {
-  const { supabase, user, membership, modules } = await requireCommunityModule('checklist')
-
   const resolvedParams = await searchParams
+  const { supabase, user, membership, modules } = await (async () => {
+    if (!resolvedParams.community) return requireCommunityModule('checklist')
+    if (!validUuid(resolvedParams.community)) notFound()
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) redirect('/login')
+    const { data: membership, error } = await supabase.from('community_memberships').select('community_id,role,cell_id').eq('community_id', resolvedParams.community).eq('user_id', user.id).maybeSingle()
+    checkServerRead('checklist.notificationCommunity', error)
+    if (!membership) notFound()
+    const modules = await getCommunityModules(supabase, membership.community_id)
+    if (!hasModule(modules, 'checklist')) notFound()
+    return { supabase, user, membership, modules }
+  })()
   
   // Use KST for today's date
   const todayInKST = formatInTimeZone(new Date(), 'Asia/Seoul', 'yyyy-MM-dd')
@@ -101,7 +115,7 @@ export default async function ChecklistPage({
       </div>
 
       {/* 7-Day Rolling Navigator */}
-      <WeekDayNav recentDays={recentDays} selectedDate={date} todayStr={todayInKST} />
+      <WeekDayNav recentDays={recentDays} selectedDate={date} todayStr={todayInKST} community={resolvedParams.community} />
       {requestedDate && requestedDate !== date && <p role="alert" className="text-sm text-destructive">선택한 날짜는 입력할 수 없습니다. 최근 7일 또는 일천번제 기간 안의 지난 날짜를 선택해주세요.</p>}
 
       <Card className={`relative overflow-hidden transition-all duration-300 ${activeBonus ? 'border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 shadow-md ring-1 ring-yellow-400/50' : ''}`}>
@@ -129,7 +143,8 @@ export default async function ChecklistPage({
           </div>
         </CardHeader>
         <CardContent className="space-y-2">
-          {items?.filter(item => date >= minDate || (prayerCampaign && item.type === 'SYSTEM' && item.name === '기도')).map((item) => (
+          {items?.filter(item => date >= minDate || (prayerCampaign && item.type === 'SYSTEM' && item.name === '기도')).map((item) => <div id={`checklist-${item.id}`} key={`${date}-${item.id}`} className="scroll-mt-24">
+            {(
             prayerCampaign && item.type === 'SYSTEM' && item.name === '기도' ? <PrayerInput
               key={`${date}-${item.id}-${prayerRecord?.minutes || 0}-${recordsMap[item.id]?.completed || false}`}
               campaignId={prayerCampaign.id} date={date} initialMinutes={prayerRecord?.minutes || 0}
@@ -141,7 +156,7 @@ export default async function ChecklistPage({
               date={date}
               record={recordsMap[item.id]}
             />
-          ))}
+            )}</div>)}
           {(!items || items.length === 0) && (
             <p className="text-sm text-muted-foreground">체크리스트가 없습니다.</p>
           )}

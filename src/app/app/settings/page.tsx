@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import ProfileForm from './ProfileForm'
 import NotificationPreferences from './NotificationPreferences'
 import ExtraNotificationPreferences from './ExtraNotificationPreferences'
+import EngagementAlarmPreferences from './EngagementAlarmPreferences'
+import type { ChecklistAlarm } from '@/lib/engagement-alarms'
 import LeaveCommunityButton from './LeaveCommunityButton'
 import { UserCircle, Shield, Users } from 'lucide-react'
 
@@ -37,7 +39,7 @@ export default async function SettingsPage() {
     : { data: null, error: null }
   checkServerRead('page.app.settings.notificationError', notificationError)
   const { data: globalPreferences, error: globalError } = await supabase.from('notification_global_preferences').select('personal_enabled,operator_enabled').eq('user_id', user.id).maybeSingle()
-  const { data: allMemberships, error: membershipsError } = await supabase.from('community_memberships').select('community_id,community:communities(name)').eq('user_id', user.id)
+  const { data: allMemberships, error: membershipsError } = await supabase.from('community_memberships').select('community_id,cell_id,community:communities(name)').eq('user_id', user.id)
   const ids = (allMemberships || []).map(m => m.community_id)
   const { data: communityPreferences, error: preferencesError } = await supabase.from('notification_preferences').select('community_id,enabled').eq('user_id', user.id).eq('kind', 'community_announcement')
   const { data: communityModules, error: modulesError } = ids.length ? await supabase.from('community_modules').select('community_id,enabled_modules').in('community_id', ids) : { data: [], error: null }
@@ -47,6 +49,24 @@ export default async function SettingsPage() {
     active: (communityModules || []).some(c => c.community_id === m.community_id && c.enabled_modules.includes('notifications')),
     enabled: (communityPreferences || []).some(p => p.community_id === m.community_id && p.enabled),
   }))
+
+  const { data: checklistAlarms, error: checklistAlarmError } = await supabase.from('checklist_alarm_settings').select('community_id,start_time,interval_hours,enabled_items').eq('user_id', user.id)
+  const { data: rankPreferences, error: rankPreferencesError } = await supabase.from('rank_alarm_preferences').select('community_id,overtaken_enabled,leader_enabled').eq('user_id', user.id)
+  const { data: rankSettings, error: rankSettingsError } = ids.length ? await supabase.from('rank_alarm_settings').select('community_id,overtaken_enabled,leader_enabled').in('community_id', ids) : { data: [], error: null }
+  const { data: systemItems, error: systemItemsError } = await supabase.from('checklist_items').select('community_id,name').eq('user_id', user.id).eq('type', 'SYSTEM').eq('is_active', true).is('deleted_at', null)
+  checkServerRead('settings.engagementAlarms', checklistAlarmError || rankPreferencesError || rankSettingsError || systemItemsError)
+  const engagementCommunities = (allMemberships || []).map(m => {
+    const moduleIds: string[] = (communityModules || []).find(c => c.community_id === m.community_id)?.enabled_modules || []
+    const prefs = (rankPreferences || []).find(p => p.community_id === m.community_id)
+    const rank = (rankSettings || []).find(r => r.community_id === m.community_id)
+    const alarm = (checklistAlarms || []).find(c => c.community_id === m.community_id)
+    return { id: m.community_id,
+      name: ((Array.isArray(m.community) ? m.community[0] : m.community) as { name: string } | null)?.name || '공동체',
+      checklistActive: moduleIds.includes('checklist'), availableItems: (systemItems || []).filter(i => i.community_id === m.community_id).map(i => i.name),
+      hasCell: !!m.cell_id, rankActive: ['notifications', 'cell', 'talent', 'checklist'].every(id => moduleIds.includes(id)),
+      overtakenAvailable: !!rank?.overtaken_enabled, leaderAvailable: !!rank?.leader_enabled,
+      overtakenEnabled: !!prefs?.overtaken_enabled, leaderEnabled: !!prefs?.leader_enabled, checklist: (alarm || null) as ChecklistAlarm | null }
+  })
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-2xl mx-auto">
@@ -72,7 +92,8 @@ export default async function SettingsPage() {
       </Card>
 
       <NotificationPreferences community={membership?.community_id || null} active={hasModule(modules, 'notifications')} initial={notificationPreference?.enabled || false} />
-      <ExtraNotificationPreferences communities={announcementCommunities} initialPersonal={globalPreferences?.personal_enabled || false} initialOperator={globalPreferences?.operator_enabled || false} />
+      <EngagementAlarmPreferences communities={engagementCommunities} />
+      <ExtraNotificationPreferences communities={announcementCommunities} initialOperator={globalPreferences?.operator_enabled || false} />
 
       {membership && (
         <Card>

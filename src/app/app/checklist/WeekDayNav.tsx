@@ -9,10 +9,12 @@ export default function WeekDayNav({
   recentDays,
   selectedDate,
   todayStr,
+  community,
 }: {
   recentDays: string[]  // 7 items: oldest → today
   selectedDate: string
   todayStr: string
+  community?: string
 }) {
   return (
     <div className="flex gap-1 justify-between">
@@ -27,7 +29,7 @@ export default function WeekDayNav({
           <Link
             key={dayStr}
             aria-current={isSelected ? 'date' : undefined}
-            href={`/app/checklist?date=${dayStr}`}
+            href={`/app/checklist?date=${dayStr}${community ? `&community=${encodeURIComponent(community)}` : ''}`}
             className={cn(
               'flex-1 flex flex-col items-center py-2 px-1 rounded-lg transition-colors text-center',
               isSelected

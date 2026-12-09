@@ -13,6 +13,7 @@ function refresh() {
 export async function saveNotificationItem(value: unknown) {
   try {
     if (!validNotificationInput(value)) return expectedActionError('제목·본문·발송 대상과 예약 시각을 확인해주세요.')
+    if (value.kind === 'personal') return expectedActionError('개인 알림은 내 정보의 체크리스트 알림 설정에서 변경해주세요.')
     const db = await createClient()
     const { data, error } = await db.rpc('save_notification_item', { p_id: value.id, p_kind: value.kind, p_community: value.community,
       p_title: value.title.trim(), p_body: value.body.trim(), p_audience: value.audience, p_when: value.when,

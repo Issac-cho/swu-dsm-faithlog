@@ -140,6 +140,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
       {currentTask === 'announcements' && <Card><CardHeader><CardTitle>공동체 공지 알림</CardTitle></CardHeader><CardContent>
         <Link className="underline" href={`/app/notifications/manage?kind=community_announcement&community=${communityId}&returnTo=${encodeURIComponent(adminHref(base, 'messages', 'announcements'))}`}>공지 작성·즉시 발송·예약 관리</Link>
       </CardContent></Card>}
+      {currentTask === 'rank-alarms' && <Card><CardHeader><CardTitle>셀 경쟁 알림</CardTitle></CardHeader><CardContent><Link className="underline" href={`/app/notifications/rank-settings?community=${communityId}`}>추월·1위 변경 알림 설정</Link></CardContent></Card>}
 
       {currentTask === 'prayer' && <PrayerSettings key={JSON.stringify([communityId, prayerCampaigns])} communityId={communityId} campaigns={prayerCampaigns || []} notificationHref={adminHref(base, 'messages', 'notifications')} />}
 

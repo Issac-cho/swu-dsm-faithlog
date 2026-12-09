@@ -1,4 +1,4 @@
--- Isolated PostgreSQL database only, after add_notification_types.sql.
+-- Isolated PostgreSQL database only, after add_checklist_rank_alarms.sql.
 \set ON_ERROR_STOP on
 BEGIN;
 CREATE FUNCTION public.types_assert(ok boolean,msg text) RETURNS void LANGUAGE plpgsql AS $$
@@ -61,21 +61,11 @@ SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000014'
 SELECT public.types_assert((SELECT count(*)=0 FROM public.notification_items),'outsider cannot read community content');
 SELECT public.set_notification_preference('personal',NULL,true);
 SELECT public.set_notification_preference('operator_announcement',NULL,true);
-SELECT public.save_notification_item('10000000-0000-0000-0000-000000000002','personal',NULL,'Personal','Works without membership','self',now()+interval '1 hour',1,NULL,'schedule');
+DO $$ BEGIN
+ BEGIN PERFORM public.save_notification_item(gen_random_uuid(),'personal',NULL,'Old editor','Disabled','self',now()+interval '1 hour',1,NULL,'schedule');
+ RAISE EXCEPTION 'retired personal creation accepted'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='retired personal creation accepted' THEN RAISE; END IF; END;
+END; $$;
 RESET ROLE;
-UPDATE public.notification_global_preferences SET personal_enabled_at=now()-interval '1 day',operator_enabled_at=now()-interval '1 day';
-UPDATE public.notification_items SET scheduled_at=now()-interval '1 second',next_run_at=now()-interval '1 second',updated_at=now()-interval '2 seconds' WHERE kind='personal';
-SELECT public.enqueue_notification_items();
-SELECT public.types_assert(cardinality(public.collect_test_notifications('personal'))=2,'personal targets owner on multiple devices, without community');
-SELECT public.types_assert((SELECT state='scheduled' AND next_run_at>now() FROM public.notification_items WHERE kind='personal'),'repeat progresses to future slot');
-SET LOCAL ROLE authenticated;
-SELECT public.control_notification_item('10000000-0000-0000-0000-000000000002','pause');
-SELECT public.control_notification_item('10000000-0000-0000-0000-000000000002','resume');
-SELECT public.control_notification_item('10000000-0000-0000-0000-000000000002','delete');
-SELECT public.types_assert((SELECT count(*)=0 FROM public.notification_items WHERE kind='personal'),'deleted personal content not readable');
-RESET ROLE;
-SELECT public.types_assert((SELECT title='' AND body='' FROM public.notification_items WHERE kind='personal'),'personal deletion erases stored content');
-SELECT public.types_assert((SELECT bool_and(message='{}') FROM public.notification_rounds WHERE item_id='10000000-0000-0000-0000-000000000002'),'personal deletion also erases snapshots');
 DO $$ DECLARE uid uuid; BEGIN
  FOR uid IN SELECT id FROM auth.users WHERE id<>'00000000-0000-0000-0000-000000000016' LOOP
   PERFORM set_config('request.jwt.claim.sub',uid::text,true);
@@ -121,20 +111,7 @@ RESET ROLE;
 SELECT public.types_assert((SELECT state='expired' FROM public.notification_items WHERE id='10000000-0000-0000-0000-000000000006'),'module pause/reactivation never replays missed one-off');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000014',true);
 SET LOCAL ROLE authenticated;
-DO $$ DECLARE n integer; first_id uuid; BEGIN
- FOR n IN 1..10 LOOP
-  first_id:=public.save_notification_item(gen_random_uuid(),'personal',NULL,'Limit test','Owner only','self',now()+interval '2 hours',3,NULL,'schedule');
- END LOOP;
- PERFORM public.control_notification_item(first_id,'pause');
- PERFORM public.control_notification_item(first_id,'resume');
- PERFORM public.types_assert((SELECT next_run_at=scheduled_at FROM public.notification_items WHERE id=first_id),'resuming a future repeat never schedules before first start');
- BEGIN
-  PERFORM public.save_notification_item(gen_random_uuid(),'personal',NULL,'Eleventh','No','self',now()+interval '1 hour',1,NULL,'schedule');
-  RAISE EXCEPTION 'personal limit bypass';
- EXCEPTION WHEN raise_exception THEN IF SQLERRM='personal limit bypass' THEN RAISE; END IF; END;
-END; $$;
-SELECT public.types_assert(jsonb_array_length(public.notification_management('personal',NULL)->'items')=10,'management lists only owned, nondeleted items');
-SELECT public.types_assert((public.notification_management('personal',NULL)->'items'->0->'events') IS NOT NULL,'management includes actor audit trail');
+SELECT public.types_assert(jsonb_array_length(public.notification_management('personal',NULL)->'items')=0,'legacy archive stays private and empty for this account');
 RESET ROLE;
 INSERT INTO public.system_operators(user_id) VALUES('00000000-0000-0000-0000-000000000015');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000015',true);

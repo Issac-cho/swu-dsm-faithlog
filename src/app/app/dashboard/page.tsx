@@ -1,6 +1,7 @@
 import ReadFailureCard from '@/components/ReadFailureCard'
 import { logServerFailure, checkServerRead } from '@/lib/server-errors'
 import type { ReactNode } from 'react'
+import { rankCellTotals } from '@/lib/engagement-alarms'
 import { DASHBOARD_CARDS, visibleDashboardCards, type DashboardCardId } from '@/lib/dashboard-layout'
 import { getDashboardLayout } from '@/lib/dashboard-layout-server'
 import { getCommunityContext } from '@/lib/community-modules-server'
@@ -65,7 +66,7 @@ export default async function DashboardPage() {
   const todayProgress = Math.round(percentage)
 
   // 2. Fetch Cell Rankings using the RPC function
-  let cellRankings: { cell_id: string; cell_name: string; total_talent: number }[] = []
+  let cellRankings: { cell_id: string; cell_name: string; total_talent: number; rank: number }[] = []
   const { data: rankingData, error: rankingError } = shown.includes('ranking') ? await supabase.rpc('get_cell_talent_totals', {
     p_community_id: membership.community_id
   }) : { data: [], error: null }
@@ -73,7 +74,7 @@ export default async function DashboardPage() {
   cardFailure('ranking', 'dashboard.ranking.read', rankingError)
   if (!rankingError && rankingData) {
     // Sort by total_talent descending
-    cellRankings = rankingData.sort((a: { total_talent: number }, b: { total_talent: number }) => b.total_talent - a.total_talent)
+    cellRankings = rankCellTotals(rankingData)
   }
 
   // 3. Fetch Weekly Reflection
@@ -161,11 +162,11 @@ export default async function DashboardPage() {
               <p className="text-sm text-muted-foreground">아직 랭킹 정보가 없습니다.</p>
             ) : (
               <ul className="space-y-4">
-                {cellRankings.map((cell, idx) => (
+                {cellRankings.map((cell) => (
                   <li key={cell.cell_id} className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <span className={`font-bold w-5 text-center ${idx === 0 ? 'text-yellow-500' : idx === 1 ? 'text-slate-400' : idx === 2 ? 'text-amber-700' : 'text-muted-foreground'}`}>
-                        {idx + 1}
+                      <span className={`font-bold w-5 text-center ${cell.rank === 1 ? 'text-yellow-500' : cell.rank === 2 ? 'text-slate-400' : cell.rank === 3 ? 'text-amber-700' : 'text-muted-foreground'}`}>
+                        {cell.rank}
                       </span>
                       <span className="font-medium">{cell.cell_name}</span>
                     </div>

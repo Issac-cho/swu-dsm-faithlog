@@ -114,11 +114,11 @@ export default function NotificationManager({ kind, community, label, active, it
     {backHref && <Link href={backHref} className="inline-flex min-h-11 items-center text-sm underline">← 공지·알림 관리로 돌아가기</Link>}
     <div><h1 className="text-2xl font-bold">{label}</h1><p className="mt-1 text-sm text-muted-foreground">한국 시간 기준입니다. <Link href="/app/settings" className="underline">기기 및 종류별 수신 설정</Link></p></div>
     {!active && <p className="rounded-md border p-3">공동체 알림 모듈이 꺼져 있습니다. 기존 설정과 이력은 보관되며, 모듈을 켜야 새 공지를 작성할 수 있습니다. 예약 취소는 가능합니다.</p>}
-    {kind === 'personal' && <p className="text-sm text-muted-foreground">활성 예약은 최대 10개입니다. 기도 완료나 공동체 소속과 독립적으로 동작합니다. 예약과 별도로 개인 알림 수신을 켜주세요.</p>}
-    <Composer key={`${editing?.id || 'new'}-${version}`} kind={kind} community={community} label={label} initial={editing} active={active} onSaved={saved} />
+    {kind === 'personal' && <p className="text-sm text-muted-foreground">이전 자유 작성 예약은 중지·보관되었습니다. 내 정보에서 통독·기도·큐티·적용 미완료 알림을 각각 설정해주세요.</p>}
+    {kind !== 'personal' && <Composer key={`${editing?.id || 'new'}-${version}`} kind={kind} community={community} label={label} initial={editing} active={active} onSaved={saved} />}
     {editing && <Button variant="outline" onClick={() => { setEditing(null); setVersion(v => v + 1) }}>편집 닫기</Button>}
     <p role="status" className="text-sm">{status}</p>
-    <section className="space-y-3" aria-label="알림 목록"><h2 className="text-lg font-semibold">{kind === 'personal' ? '내 예약' : '공지와 발송 결과'}</h2>
+    <section className="space-y-3" aria-label="알림 목록"><h2 className="text-lg font-semibold">{kind === 'personal' ? '이전 개인 예약 보관함' : '공지와 발송 결과'}</h2>
       <p className="text-xs text-muted-foreground">진행 중 예약을 우선해 최대 100개를 표시합니다. 결과는 기기별 접수이며 도착·열람을 뜻하지 않습니다. 새로고침하면 갱신됩니다.</p>
       {items.length === 0 && <p className="text-sm">아직 등록한 알림이 없습니다.</p>}
       {items.map(item => <Card key={item.id}><CardHeader><p className="text-xs text-muted-foreground">{ITEM_STATES[item.state] || item.state} · {audienceLabel(item.audience)}</p><CardTitle className="break-words">{item.title}</CardTitle></CardHeader><CardContent className="space-y-3">
@@ -127,12 +127,12 @@ export default function NotificationManager({ kind, community, label, active, it
         {kind === 'personal' && item.state === 'scheduled' && <p className="text-xs">다음 예정: {koreanDateTime(personalNextRun(item))}</p>}
         <p className="text-xs">대상 {item.counts.accounts}계정 / {item.counts.total}기기 · 접수 {item.counts.accepted} · 생략 {item.counts.skipped} · 대기 {item.counts.pending} · 실패/만료/불명 {item.counts.failed}</p>
         <div className="flex flex-wrap gap-2">
-          {(kind === 'personal' || (!item.published_at && !['sending', 'sent'].includes(item.state))) && <Button variant="outline" disabled={!active || pending} onClick={() => { setEditing(item); setVersion(v => v + 1); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>수정·재예약</Button>}
+          {(kind !== 'personal' && !item.published_at && !['sending', 'sent'].includes(item.state)) && <Button variant="outline" disabled={!active || pending} onClick={() => { setEditing(item); setVersion(v => v + 1); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>수정·재예약</Button>}
           {kind !== 'personal' && item.published_at && <Button variant="outline" disabled={!active || pending} onClick={() => {
             setEditing({ ...item, id: crypto.randomUUID(), state: 'draft', published_at: null }); setVersion(v => v + 1); window.scrollTo({ top: 0, behavior: 'smooth' })
           }}>복사해 새 공지</Button>}
           {kind === 'personal' ? <>
-            {['scheduled', 'sending', 'paused'].includes(item.state) && <Button variant="outline" disabled={pending} onClick={() => setControl({ id: item.id, action: item.state === 'paused' ? 'resume' : 'pause', title: item.state === 'paused' ? '다음 미래 회차부터 재개할까요?' : '이 개인 알림을 중지할까요?' })}>{item.state === 'paused' ? '재개' : '중지'}</Button>}
+            {['scheduled', 'sending'].includes(item.state) && <Button variant="outline" disabled={pending} onClick={() => setControl({ id: item.id, action: item.state === 'paused' ? 'resume' : 'pause', title: item.state === 'paused' ? '다음 미래 회차부터 재개할까요?' : '이 개인 알림을 중지할까요?' })}>{item.state === 'paused' ? '재개' : '중지'}</Button>}
             <Button variant="outline" disabled={pending} onClick={() => setControl({ id: item.id, action: 'delete', title: '개인 알림을 삭제할까요?' })}>삭제</Button>
           </> : !['sent', 'cancelled', 'expired'].includes(item.state) && <Button variant="outline" disabled={pending} onClick={() => setControl({ id: item.id, action: 'cancel', title: '예약 또는 남은 발송을 취소할까요?' })}>예약·남은 발송 취소</Button>}
           {(item.published_at || kind === 'personal') && <Link href={`/app/notifications/detail/${item.id}`} className="self-center text-sm underline">상세 보기</Link>}

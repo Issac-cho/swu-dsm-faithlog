@@ -46,7 +46,7 @@ function setup(kind) {
     '@/components/ui/dialog': Object.fromEntries(['Dialog', 'DialogContent', 'DialogHeader', 'DialogTitle', 'DialogDescription'].map(n => [n, n])),
   }, { crypto: require('node:crypto'), window: { scrollTo() {} } }).default
   function root() { component = 'manager'; cursor = 0; return Manager({ kind, community: null, label: 'Test', active: true, items: [] }) }
-  return { saves, previews, setFail: value => { fail = value }, render() { const element = elements(root()).find(e => e.type?.name === 'Composer'); component = 'composer'; cursor = 0; return element.type(element.props) }, flush: async () => { await task } }
+  return { saves, previews, renderRoot: root, setFail: value => { fail = value }, render() { const element = elements(root()).find(e => e.type?.name === 'Composer'); component = 'composer'; cursor = 0; return element.type(element.props) }, flush: async () => { await task } }
 }
 
 test('operator preview does not send; final confirmation sends to the selected role audience', async () => {
@@ -65,24 +65,12 @@ test('operator preview does not send; final confirmation sends to the selected r
   assert.equal(ui.saves[0].mode, 'now')
 })
 
-test('personal composer supports one-off and recurrence with Korean dates and no immediate-send choice', async () => {
+test('legacy personal view is an archive without a free-form composer', () => {
   const ui = setup('personal')
-  assert.equal(labeled(ui.render(), '발송 방식'), undefined)
-  labeled(ui.render(), '알림 제목').props.onChange({ target: { value: '내 일정' } })
-  labeled(ui.render(), '알림 본문').props.onChange({ target: { value: '기억하기' } })
-  labeled(ui.render(), '알림 시작 날짜와 시각').props.onChange({ target: { value: '2030-01-01T23:00' } })
-  labeled(ui.render(), '개인 알림 반복').props.onChange({ target: { value: '3' } })
-  labeled(ui.render(), '개인 알림 종료 날짜').props.onChange({ target: { value: '2030-02-01' } })
-  elements(ui.render()).find(e => e.type === 'form').props.onSubmit({ preventDefault() {} })
-  await ui.flush()
+  const tree = ui.renderRoot()
+  assert.equal(elements(tree).some(e => e.type?.name === 'Composer'), false)
+  assert.ok(JSON.stringify(tree).includes('이전 개인 예약 보관함'))
   assert.equal(ui.saves.length, 0)
-  button(ui.render(), '예약 확정').props.onClick()
-  await ui.flush()
-  assert.equal(ui.saves[0].kind, 'personal')
-  assert.equal(ui.saves[0].audience, 'self')
-  assert.equal(ui.saves[0].repeat, 3)
-  assert.equal(ui.saves[0].end, '2030-02-01')
-  assert.equal(ui.saves[0].when, '2030-01-01T14:00:00.000Z')
 })
 
 test('saving a draft does not register an immediate broadcast', async () => {
