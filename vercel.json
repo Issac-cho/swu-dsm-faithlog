@@ -1,5 +1,6 @@
 {
   "crons": [
+    { "path": "/api/cron/operator-contact", "schedule": "* * * * *" },
     { "path": "/api/cron/errors", "schedule": "0 19 * * *" }
   ]
 }

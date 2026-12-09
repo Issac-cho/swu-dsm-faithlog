@@ -10,7 +10,8 @@ import ExtraNotificationPreferences from './ExtraNotificationPreferences'
 import EngagementAlarmPreferences from './EngagementAlarmPreferences'
 import type { ChecklistAlarm } from '@/lib/engagement-alarms'
 import LeaveCommunityButton from './LeaveCommunityButton'
-import { UserCircle, Shield, Users } from 'lucide-react'
+import { UserCircle, Shield, Users, Bell } from 'lucide-react'
+import Link from 'next/link'
 
 export default async function SettingsPage() {
   const supabase = await createClient()
@@ -70,12 +71,17 @@ export default async function SettingsPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-2xl mx-auto">
-      <div>
+      <div className="flex items-start justify-between gap-3">
+        <div>
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <UserCircle className="w-6 h-6 text-primary" />
           내 정보
         </h1>
         <p className="text-muted-foreground mt-1">프로필을 꾸미고 소속 정보를 확인하세요.</p>
+        </div>
+        <Link href="/app/contact" aria-label="운영자 공지 열기" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border hover:bg-muted">
+          <Bell className="size-5" />
+        </Link>
       </div>
 
       <Card>

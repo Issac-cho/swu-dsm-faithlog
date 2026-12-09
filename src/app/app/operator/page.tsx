@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button, buttonVariants } from '@/components/ui/button'
 import Link from 'next/link'
 import { Users, LayoutGrid, ShieldAlert, Activity } from 'lucide-react'
+import { checkServerRead } from '@/lib/server-errors'
 
 export default async function OperatorHomePage() {
   const supabase = await createClient()
@@ -27,6 +28,9 @@ export default async function OperatorHomePage() {
   }
 
   // Fetch Global Stats
+  const { count: unreadInquiries, error: inquiryError } = await supabase.from('operator_inquiries')
+    .select('id', { count: 'exact', head: true }).is('read_at', null)
+  checkServerRead('operator.contact.unread', inquiryError)
   const { count: totalUsers } = await supabase.from('profiles').select('*', { count: 'exact', head: true })
   const { count: totalCommunities } = await supabase.from('communities').select('*', { count: 'exact', head: true })
   const { count: totalCells } = await supabase.from('cells').select('*', { count: 'exact', head: true })
@@ -60,6 +64,7 @@ export default async function OperatorHomePage() {
       </div>
 
       <Link href="/app/operator/analytics" className={buttonVariants({ variant: "outline" })}>사용 분석 보기</Link>
+      <Link href="/app/operator/contact" className={buttonVariants({ variant: 'outline' })}>소통 창구 관리 · 안 읽은 문의 {unreadInquiries || 0}건</Link>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Link href="/app/operator/users" className="block transition-transform hover:scale-[1.02]">

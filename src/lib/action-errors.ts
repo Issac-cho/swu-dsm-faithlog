@@ -15,6 +15,11 @@ export type ActionError = {
 
 // Only exact, application-owned messages may cross the server boundary.
 const domainMessages: Record<string, readonly string[]> = {
+  submitInquiry: ['로그인이 필요합니다.', '제목과 본문을 확인해주세요.', '이미 사용 중인 요청입니다.', '잠시 후 다시 보내주세요. 문의는 1분 간격으로 보낼 수 있습니다.', '오늘 접수 한도에 도달했습니다. 내일 다시 보내주세요.'],
+  savePost: ['운영자 권한이 필요합니다.', '제목과 본문을 확인해주세요.'],
+  deleteDraft: ['운영자 권한이 필요합니다.', '초안만 삭제할 수 있습니다.'],
+  readInquiry: ['운영자 권한이 필요합니다.', '문의를 찾을 수 없습니다.'],
+  setContactPreference: ['운영자 권한이 필요합니다.', '수신 설정을 확인해주세요.'],
   saveChecklistAlarm: ['공동체 소속을 확인해주세요.', '시작 시각·주기·항목을 확인해주세요.', '체크리스트 사용이 중지되었습니다.'],
   setRankAlarmPreference: ['공동체 소속을 확인해주세요.', '수신 설정을 확인해주세요.', '공동체 순위 알림을 사용할 수 없습니다.'],
   saveRankAlarmSettings: ['관리자 권한이 없습니다.', '설정을 확인해주세요.', '알림·셀·달란트 기능을 켜주세요.'],
