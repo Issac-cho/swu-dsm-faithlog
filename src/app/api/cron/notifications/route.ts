@@ -24,21 +24,26 @@ export async function GET(request: Request) {
   const started = Date.now()
   let processed = 0
   let failed = false
+  const { error: digestError } = await db.rpc('enqueue_operator_digest')
+  if (digestError) { actionFailure('cron.enqueue_operator_digest', digestError); failed = true }
   // Each lane claims one item immediately before sending; SQL locks coordinate overlapping cron requests.
-  await Promise.all(['community_prayer', 'community_announcement', 'operator_announcement', 'checklist_reminder', 'cell_competition'].map(async kind => {
+  await Promise.all(['community_prayer', 'community_announcement', 'operator_announcement', 'checklist_reminder', 'cell_competition', 'operator_digest'].map(async kind => {
+    const digest = kind === 'operator_digest'
+    if (digest && digestError) return
     while (Date.now() - started < 40000) {
-      const { data: item, error } = await db.rpc('claim_notification_type', { p_kind: kind })
+      const { data: item, error } = digest ? await db.rpc('claim_operator_digest') : await db.rpc('claim_notification_type', { p_kind: kind })
       if (error) { actionFailure('cron.claim_notification_type', error); failed = true; break }
       if (!item) break
       let outcome = { result: 'accepted', code: '' }
       try {
         await sendPush({ endpoint: item.endpoint, keys: item.keys }, {
-          title: item.item ? `${item.label} · ${item.title}` : item.title, body: item.body,
-          url: item.event ? `/app/notifications/open?event=${item.event}` : item.item ? `/app/notifications/open?item=${item.item}` : notificationPath(item.campaign),
-          tag: `notification-${item.round}`, expiresAt: item.expires_at,
-        }, (Date.parse(item.expires_at) - Date.now()) / 1000, createHash('sha256').update(item.round).digest('base64url').slice(0, 32))
+          title: digest ? '운영자 문의 알림' : item.item ? `${item.label} · ${item.title}` : item.title,
+          body: digest ? `안 읽은 문의가 ${item.unread}건 있습니다.` : item.body,
+          url: digest ? '/app/operator/contact?tab=inquiries' : item.event ? `/app/notifications/open?event=${item.event}` : item.item ? `/app/notifications/open?item=${item.item}` : notificationPath(item.campaign),
+          tag: digest ? 'operator-inquiry-digest' : `notification-${item.round}`, expiresAt: item.expires_at,
+        }, (Date.parse(item.expires_at) - Date.now()) / 1000, createHash('sha256').update(digest ? item.id : item.round).digest('base64url').slice(0, 32))
       } catch (e) { actionFailure('cron.send_push', e); outcome = pushFailure(e) }
-      const { error: finishError } = await db.rpc('finish_notification_delivery', {
+      const { error: finishError } = await db.rpc(digest ? 'finish_operator_digest' : 'finish_notification_delivery', {
         p_id: item.id, p_token: item.token, p_result: outcome.result, p_code: outcome.code || null,
       })
       if (finishError) { actionFailure('cron.finish_notification_delivery', finishError); failed = true; break }

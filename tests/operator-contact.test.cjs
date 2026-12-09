@@ -41,11 +41,12 @@ test('contact actions validate before RPC and send only title/body plus request 
   assert.ok((await actions.submitInquiry(id, ' title ', ' body ')).success)
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['submit_operator_inquiry', { p_id: id, p_title: 'title', p_body: 'body' }]])
 })
-test('digest cron authenticates and pushes only unread count with protected inbox link', async () => {
+for (const routeFile of ['src/app/api/cron/operator-contact/route.ts', 'src/app/api/cron/notifications/route.ts']) test(`${routeFile} authenticates and pushes the unread summary`, async () => {
   const payloads = [], calls = []
   let claimed = false
-  const route = load('src/app/api/cron/operator-contact/route.ts', {
+  const route = load(routeFile, {
     'node:crypto': require('node:crypto'),
+    '@/lib/notifications': { notificationPath: () => '/app/dashboard' },
     '@/lib/notifications-server': {
       pushConfigured: () => true, pushFailure: () => ({ result: 'failed', code: '400' }),
       notificationAdmin: () => ({ rpc: async (name, args) => {
@@ -64,6 +65,12 @@ test('digest cron authenticates and pushes only unread count with protected inbo
   assert.equal(payloads[0].body, '안 읽은 문의가 7건 있습니다.')
   assert.equal(payloads[0].url, '/app/operator/contact?tab=inquiries')
   assert.equal(calls.filter(([name]) => name === 'finish_operator_digest').length, 1)
+})
+
+test('default deployment config uses only daily Vercel cron jobs for Hobby', () => {
+  const config = JSON.parse(fs.readFileSync('vercel.json', 'utf8'))
+  for (const cron of config.crons) assert.match(cron.schedule, /^\d+ \d+ \* \* \*$/)
+  assert.equal(config.crons.some(cron => cron.path === '/api/cron/operator-contact'), false)
 })
 
 function elements(tree) {
