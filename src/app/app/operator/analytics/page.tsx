@@ -1,3 +1,6 @@
+import ErrorAlertPanel from './ErrorAlertPanel'
+import { errorAlertPath } from '@/lib/error-alerts'
+import { validReference } from '@/lib/error-record'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import ErrorLogPanel, { type ErrorLogFilters } from './ErrorLogPanel'
@@ -39,14 +42,14 @@ type Summary = {
 export default async function AnalyticsPage({ searchParams }: {
   searchParams: Promise<{ days?: string } & ErrorLogFilters>
 }) {
+  const params = await searchParams
   const supabase = await createClient()
   const user = await readAuthUser(supabase)
-  if (!user) redirect('/login')
+  if (!user) redirect(validReference(params.q) ? '/login?next=' + encodeURIComponent(errorAlertPath(params.q)) : '/login')
   const { data: operator, error: operatorError } = await supabase.from('system_operators')
     .select('user_id').eq('user_id', user.id).maybeSingle()
   checkServerRead('operator.analytics.authorization', operatorError)
   if (!operator) redirect('/app/dashboard')
-  const params = await searchParams
   const days = [7, 30, 90].includes(Number(params.days)) ? Number(params.days) : 30
   const { data, error } = await supabase.rpc('get_usage_summary', { p_days: days })
   const summary = data as Summary | null
@@ -99,6 +102,7 @@ export default async function AnalyticsPage({ searchParams }: {
           <p className="text-xs text-muted-foreground">기능 사용은 성공 결과를 기준으로 집계합니다. 방문자는 기간 내 중복을 제외합니다. 운영자 활동도 포함되며, 통신이 끊기거나 페이지를 바로 닫으면 일부 이벤트가 누락될 수 있습니다.</p>
         </>
       )}
+      <ErrorAlertPanel db={supabase} />
       <ErrorLogPanel db={supabase} days={days} filters={params} />
     </div>
   )

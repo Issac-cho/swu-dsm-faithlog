@@ -1,12 +1,13 @@
 import { timingSafeEqual, createHash } from 'node:crypto'
 import { notificationAdmin, pushConfigured, pushFailure, sendPush } from '@/lib/notifications-server'
 import { notificationPath } from '@/lib/notifications'
+import { errorAlertCronAuthorized, runErrorAlerts } from '@/lib/error-alerts-server'
 import { actionFailure } from '@/lib/action-errors'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
 
-export async function GET(request: Request) {
+async function scheduledNotifications(request: Request) {
   try {
   const secret = process.env.CRON_SECRET
   const auth = request.headers.get('authorization') || ''
@@ -52,4 +53,13 @@ export async function GET(request: Request) {
   }))
   return Response.json({ processed, failed }, { status: failed ? 503 : 200 })
   } catch (error) { return Response.json(actionFailure('cron.notifications', error), { status: 503 }) }
+}
+
+
+// Start the error lane independently: ordinary enqueue failures must not suppress alerts.
+export async function GET(request: Request) {
+  if (!errorAlertCronAuthorized(request)) return new Response(null, { status: 401 })
+  const [normal, alerts] = await Promise.all([scheduledNotifications(request), runErrorAlerts()])
+  const result = await normal.json()
+  return Response.json({ ...result, errorAlerts: alerts }, { status: normal.ok && !alerts.failed ? 200 : 503 })
 }

@@ -52,7 +52,7 @@ test('operator authorization is required before error/usage access, and error pa
       from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: operator }) }) }) }),
       rpc: async () => { reads++; return { data: null, error: { code: '42P01' } } },
     }) },
-    '@/components/ui/card': {}, './ErrorLogPanel': { default: 'error-log-panel' },
+    '@/components/ui/card': {}, './ErrorLogPanel': { default: 'error-log-panel' }, './ErrorAlertPanel': { default: 'error-alert-panel' }, '@/lib/error-alerts': { errorAlertPath: () => '/app/operator/analytics' },
   }).default
   await assert.rejects(Page({ searchParams: Promise.resolve({}) }), /redirect:\/app\/dashboard/)
   assert.equal(reads, 0)

@@ -11,6 +11,7 @@ function load(file, imports = {}, globals = {}) {
     if (name === '@/lib/client-action') return clientAction
     if (name === 'react/jsx-runtime') return require(name)
     if (Object.hasOwn(imports, name)) return imports[name]
+    if (name === '@/lib/error-alerts-server') return { errorAlertCronAuthorized: request => request.headers.get('authorization') === 'Bearer test-secret', runErrorAlerts: async () => ({ processed: 0, failed: false, enabled: false }) }
     throw new Error(name)
   } }
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText, context)

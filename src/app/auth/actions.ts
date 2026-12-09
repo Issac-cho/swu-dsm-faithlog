@@ -26,7 +26,8 @@ export async function login(formData: FormData) {
     await detachPushDevice()
     revalidatePath('/app/dashboard', 'layout')
     const next = formData.get('next')
-  redirect(typeof next === 'string' && /^\/app\/notifications\/open\?(campaign|item|event)=[0-9a-f-]{36}$/i.test(next) ? next : '/app/dashboard')
+    const allowed = typeof next === 'string' && (/^\/app\/notifications\/open\?(campaign|item|event)=[0-9a-f-]{36}$/i.test(next) || /^\/app\/operator\/analytics\?days=30&q=FL-(temporary|configuration|unexpected)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}#error-records$/i.test(next))
+    redirect(allowed ? next : '/app/dashboard')
   } catch (error) {
     return actionFailure('login', error)
   }
