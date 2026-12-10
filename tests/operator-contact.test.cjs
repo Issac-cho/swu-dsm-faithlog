@@ -91,6 +91,8 @@ test('inquiry popup preserves failed input and request identity, clears only on 
     '@/components/ui/button': { Button: 'button' }, '@/components/ui/input': { Input: 'input' },
     '@/components/ui/dialog': Object.fromEntries(['Dialog', 'DialogContent', 'DialogTitle', 'DialogDescription'].map(name => [name, name])),
     '@/lib/operator-contact': helpers,
+    '@/components/PostUnreadProvider': { usePostUnread: () => ({ count: 0, unreadIds: [], refresh() {} }) },
+    './PostReadReceipt': { default: () => null },
     './actions': {
       contactPosts: async () => ({ data: [] }), contactPost: async () => ({ data: null }),
       submitInquiry: async (...args) => { sends.push(args); if (fail) throw new Error('private transport error'); return { success: true } },

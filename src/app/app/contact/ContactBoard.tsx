@@ -8,9 +8,12 @@ import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { callAction } from '@/lib/client-action'
 import { contactDate, type OperatorPost } from '@/lib/operator-contact'
+import PostReadReceipt from './PostReadReceipt'
+import { usePostUnread } from '@/components/PostUnreadProvider'
 import { contactPost, contactPosts, submitInquiry } from './actions'
 
 export default function ContactBoard({ initial, initialError }: { initial: Omit<OperatorPost, 'body'>[]; initialError: string }) {
+  const unread = usePostUnread()
   const [posts, setPosts] = useState(initial)
   const [more, setMore] = useState(initial.length === 20)
   const [error, setError] = useState(initialError)
@@ -26,7 +29,7 @@ export default function ContactBoard({ initial, initialError }: { initial: Omit<
       const result = await callAction(() => contactPosts(reset ? 0 : posts.length))
       if (!result.data) { setError(result.error || '목록을 불러오지 못했습니다.'); return }
       setPosts(current => reset ? result.data : [...current, ...result.data])
-      setMore(result.data.length === 20); setError('')
+      setMore(result.data.length === 20); setError(''); void unread.refresh(true)
     })
   }
   function closeWriting(open: boolean) {
@@ -39,6 +42,11 @@ export default function ContactBoard({ initial, initialError }: { initial: Omit<
     <Link href="/app/settings" className="text-sm underline">내 정보로 돌아가기</Link>
     <h1 className="flex items-center gap-2 text-2xl font-bold"><Bell className="size-6" />운영자 공지</h1>
     <p className="text-sm text-muted-foreground">새로운 업데이트와 서비스 소식을 확인하세요. 문의와 버그 제보는 + 버튼으로 보내주세요.</p>
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <p role="status">{unread.count === null ? (unread.error ? '읽지 않은 소식 수 확인 필요' : '읽지 않은 소식 수 확인 중…') : `읽지 않은 소식 ${unread.count}개`}</p>
+      <Button variant="outline" disabled={pending} onClick={() => load(true)}>새로고침</Button>
+    </div>
+    {unread.error && <p role="status" className="text-sm text-destructive">{unread.count === null ? '미확인 개수를 불러오지 못했어요.' : '미확인 개수를 갱신하지 못해 마지막 확인 상태를 표시합니다.'} 연결을 확인하고 새로고침해주세요.</p>}
     {message && <p role="status" className="text-sm text-primary">{message}</p>}
     {error && !writing && <div role="alert" className="space-y-2"><p>{error}</p><Button variant="outline" disabled={pending} onClick={() => load(true)}>다시 시도</Button></div>}
     {!posts.length && !error && <p className="py-12 text-center text-muted-foreground">아직 등록된 운영자 공지가 없어요.</p>}
@@ -48,7 +56,7 @@ export default function ContactBoard({ initial, initialError }: { initial: Omit<
       setError(''); setPost(result.data)
     })}>
       <span className="shrink-0 rounded bg-primary/10 px-2 py-1 text-xs text-primary">{item.kind === 'update' ? '업데이트' : '공지'}</span>
-      <span className="min-w-0"><span className="block break-words font-medium">{item.title}</span><span className="text-xs text-muted-foreground">{item.published_at && contactDate(item.published_at)}</span></span>
+      <span className="min-w-0"><span className="block break-words font-medium">{item.title}{unread.unreadIds.includes(item.id) && <span className="ml-2 inline-block text-xs font-semibold text-red-700 dark:text-red-300">미확인</span>}</span><span className="text-xs text-muted-foreground">{item.published_at && contactDate(item.published_at)}</span></span>
     </button>)}</div>
     {more && <Button variant="outline" disabled={pending} onClick={() => load()}>더 보기</Button>}
     <Button className="fixed right-5 bottom-[calc(20px+env(safe-area-inset-bottom))] size-14 rounded-full shadow-lg" aria-label="운영자에게 문의 또는 버그 제보" onClick={() => { requestId.current = crypto.randomUUID(); setError(''); setMessage(''); setWriting(true) }}><Plus className="size-6" /></Button>
@@ -56,6 +64,7 @@ export default function ContactBoard({ initial, initialError }: { initial: Omit<
       <DialogTitle className="pr-8 leading-relaxed break-words">{post?.title}</DialogTitle>
       <DialogDescription>{post?.kind === 'update' ? '업데이트' : '공지'} · {post?.published_at && contactDate(post.published_at)}{post?.published_at && post.updated_at > post.published_at && ` · 수정 ${contactDate(post.updated_at)}`}</DialogDescription>
       <p className="whitespace-pre-wrap break-words leading-relaxed">{post?.body}</p>
+      {post && <PostReadReceipt key={post.id} postId={post.id} />}
     </DialogContent></Dialog>
     <Dialog open={writing} onOpenChange={closeWriting}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
       <DialogTitle>운영자에게 보내기</DialogTitle><DialogDescription>궁금한 점이나 발견한 오류를 알려주세요.</DialogDescription>

@@ -1,3 +1,4 @@
+import OperatorPostBell from '@/components/OperatorPostBell'
 import { checkServerRead } from '@/lib/server-errors'
 import { getCommunityModules } from '@/lib/community-modules-server'
 import { hasModule } from '@/lib/community-modules'
@@ -10,8 +11,7 @@ import ExtraNotificationPreferences from './ExtraNotificationPreferences'
 import EngagementAlarmPreferences from './EngagementAlarmPreferences'
 import type { ChecklistAlarm } from '@/lib/engagement-alarms'
 import LeaveCommunityButton from './LeaveCommunityButton'
-import { UserCircle, Shield, Users, Bell } from 'lucide-react'
-import Link from 'next/link'
+import { UserCircle, Shield, Users } from 'lucide-react'
 
 export default async function SettingsPage() {
   const supabase = await createClient()
@@ -79,9 +79,7 @@ export default async function SettingsPage() {
         </h1>
         <p className="text-muted-foreground mt-1">프로필을 꾸미고 소속 정보를 확인하세요.</p>
         </div>
-        <Link href="/app/contact" aria-label="운영자 공지 열기" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border hover:bg-muted">
-          <Bell className="size-5" />
-        </Link>
+        <OperatorPostBell />
       </div>
 
       <Card>
@@ -112,7 +110,7 @@ export default async function SettingsPage() {
               <Users className="w-8 h-8 text-muted-foreground" />
               <div>
                 <p className="text-xs text-muted-foreground font-semibold">공동체</p>
-                <p className="font-bold text-lg">{(membership.community as any)?.name}</p>
+                <p className="font-bold text-lg">{(Array.isArray(membership.community) ? membership.community[0] : membership.community)?.name}</p>
               </div>
             </div>
             
@@ -131,7 +129,7 @@ export default async function SettingsPage() {
                 <div className="w-6 h-6 flex items-center justify-center bg-primary/10 text-primary rounded-full font-bold text-xs">C</div>
                 <div>
                   <p className="text-xs text-muted-foreground font-semibold">소속 셀</p>
-                  <p className="font-bold">{(membership.cell as any)?.name || '미배정'}</p>
+                  <p className="font-bold">{(Array.isArray(membership.cell) ? membership.cell[0] : membership.cell)?.name || '미배정'}</p>
                 </div>
               </div>}
             </div>
@@ -146,7 +144,7 @@ export default async function SettingsPage() {
             <CardDescription>공동체에서 탈퇴하면 관련된 모든 정보(목양, 달란트 등)가 초기화될 수 있습니다.</CardDescription>
           </CardHeader>
           <CardContent>
-            <LeaveCommunityButton communityName={(membership.community as any)?.name || '공동체'} />
+            <LeaveCommunityButton communityName={(Array.isArray(membership.community) ? membership.community[0] : membership.community)?.name || '공동체'} />
           </CardContent>
         </Card>
       )}

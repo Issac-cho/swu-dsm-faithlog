@@ -13,9 +13,9 @@ export default function MobileNav({ isAdmin, isOperator, modules }: { isAdmin: b
   const pathname = usePathname()
 
   return (
-    <div className="md:hidden">
+    <div className="xl:hidden">
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetTrigger className="md:hidden inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium hover:bg-accent hover:text-accent-foreground h-11 w-11">
+        <SheetTrigger className="xl:hidden inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium hover:bg-accent hover:text-accent-foreground h-11 w-11">
           <Menu className="h-5 w-5" />
           <span className="sr-only">메뉴 열기</span>
         </SheetTrigger>

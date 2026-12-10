@@ -1,3 +1,5 @@
+import PostUnreadProvider from '@/components/PostUnreadProvider'
+import OperatorPostBell from '@/components/OperatorPostBell'
 import CommunityTheme from '@/components/CommunityTheme'
 import { getCommunityTheme } from '@/lib/community-theme-server'
 import { getCommunityModules } from '@/lib/community-modules-server'
@@ -52,14 +54,15 @@ export default async function AppLayout({
     <>
       <CommunityTheme key={membership?.community_id || 'none'}
         communityId={membership?.community_id || null} initialTheme={theme.theme} />
+    <PostUnreadProvider key={user.id} userId={user.id}>
     <div className="min-h-screen flex flex-col bg-background">
-      <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background px-4 md:px-6">
-        <div className="flex items-center gap-2 md:gap-4">
+      <header className="sticky top-0 z-10 flex min-h-16 items-center justify-between gap-2 border-b bg-background px-3 md:px-6">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-4 [&>button]:mr-0">
           <BackButton />
-          <Link href="/app/dashboard" className="font-semibold text-lg">
+          <Link href="/app/dashboard" className="shrink-0 font-semibold text-lg">
             슈데페
           </Link>
-          <nav className="hidden md:flex gap-4 ml-6 text-sm font-medium">
+          <nav className="hidden xl:flex flex-wrap gap-3 ml-4 text-sm font-medium">
             {communityNav(modules).filter(item => item.href !== '/app/settings').map(item => (
               <Link key={item.href} href={item.href} className="hover:text-primary">{item.label}</Link>
             ))}
@@ -72,10 +75,11 @@ export default async function AppLayout({
             <Link href="/app/settings" className="hover:text-primary">내 정보</Link>
           </nav>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="text-sm text-muted-foreground hidden sm:block">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+          <div className="text-sm text-muted-foreground hidden min-w-0 max-w-40 truncate xl:block">
             {membership ? `${membership.community?.name} ${hasModule(modules, 'cell') ? membership.cell?.name || '(셀 미배정)' : ''}` : '소속 없음'}
           </div>
+          <OperatorPostBell />
           <MobileNav modules={modules} isAdmin={['admin', 'sub_admin'].includes(membership?.role)} isOperator={isOperator} />
           <LogoutButton />
         </div>
@@ -85,6 +89,7 @@ export default async function AppLayout({
         {children}
       </main>
     </div>
+    </PostUnreadProvider>
     </>
   )
 }
