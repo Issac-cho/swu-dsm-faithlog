@@ -18,8 +18,7 @@ export default function MaintenancePage() {
         <p className="text-muted-foreground">한국 시간 기준 · 점검 상황에 따라 변경될 수 있어요.</p>
       </div>}
       <MaintenanceControls />
-      {config.mode === 'verify' ? <Link href="/maintenance/login" className="block text-center text-sm underline">시스템 운영자 로그인</Link>
-        : <p className="text-center text-sm text-muted-foreground">지금은 운영자 검증 전 단계입니다.</p>}
+      {config.mode === 'verify' && <Link href="/maintenance/login" className="block text-center text-sm underline">시스템 운영자 로그인</Link>}
     </section>
   </main>
 }
