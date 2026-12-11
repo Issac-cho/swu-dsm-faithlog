@@ -54,6 +54,9 @@ export function isSignedOutError(error: { name?: string; code?: string }) {
 export function actionFailure(operation: string, error: unknown): ActionError {
   unstable_rethrow(error)
   const info = typeof error === 'object' && error !== null ? error as { code?: string; message?: string; digest?: string; statusCode?: number } : {}
+  if (info.code === 'APP_MAINTENANCE' || (info.code === 'P0001' && info.message === '서비스 점검 중입니다. 잠시 후 다시 이용해주세요.')) {
+    return { error: '서비스 점검 중입니다. 잠시 후 다시 이용해주세요.', code: 'temporary' }
+  }
   let result: ActionError
   if (['cron.send_push', 'device.test.send'].includes(operation) && [404, 410].includes(info.statusCode || 0)) {
     result = { error: '기기의 푸시 구독이 만료되었습니다. 다시 등록해주세요.', code: 'not_found' }

@@ -6,10 +6,15 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
 import { detachPushDevice } from '@/lib/notifications-server'
+import { maintenanceConfig, maintenanceError } from '@/lib/maintenance'
+import { assertMaintenanceAccess } from '@/lib/maintenance-server'
+import { cookies } from 'next/headers'
 
 export async function login(formData: FormData) {
   try {
-    const supabase = await createClient()
+    if (maintenanceConfig().mode === 'locked') throw maintenanceError()
+    const supabase = await createClient({ authOnly: true })
+    await assertMaintenanceAccess(supabase, true)
 
     const email = formData.get('email') as string
     const password = formData.get('password') as string
@@ -23,6 +28,12 @@ export async function login(formData: FormData) {
       return actionFailure('login', error)
     }
 
+    try { await assertMaintenanceAccess(supabase) }
+    catch (error) {
+      const jar = await cookies()
+      for (const cookie of jar.getAll()) if (cookie.name.startsWith('sb-') && cookie.name.includes('-auth-token')) jar.delete(cookie.name)
+      throw error
+    }
     await detachPushDevice()
     revalidatePath('/app/dashboard', 'layout')
     const next = formData.get('next')
@@ -68,6 +79,11 @@ export async function signup(formData: FormData) {
 
 export async function logout() {
   try {
+    if (maintenanceConfig().mode !== 'off') {
+      const jar = await cookies()
+      for (const cookie of jar.getAll()) if (cookie.name.startsWith('sb-') && cookie.name.includes('-auth-token')) jar.delete(cookie.name)
+      redirect('/maintenance')
+    }
     const supabase = await createClient()
     const { data: { user }, error: authError } = await supabase.auth.getUser()
     if (authError && !isSignedOutError(authError)) return actionFailure('logout.preflight.auth', authError)

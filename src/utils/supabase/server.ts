@@ -1,10 +1,13 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { assertMaintenanceAccess } from '@/lib/maintenance-server'
+import { maintenanceConfig, maintenanceError } from '@/lib/maintenance'
 
-export async function createClient() {
+export async function createClient(options?: { authOnly?: boolean }) {
+  if (!options?.authOnly && maintenanceConfig().mode === 'locked') throw maintenanceError()
   const cookieStore = await cookies()
 
-  return createServerClient(
+  const client = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -26,4 +29,6 @@ export async function createClient() {
       },
     }
   )
+  if (!options?.authOnly) await assertMaintenanceAccess(client)
+  return client
 }

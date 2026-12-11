@@ -13,6 +13,7 @@ function load(file, imports = {}, globals = {}) {
     if (name === 'react/jsx-runtime') return require(name)
     if (Object.hasOwn(imports, name)) return imports[name]
     if (name === '@/lib/error-alerts-server') return { errorAlertCronAuthorized: request => request.headers.get('authorization') === 'Bearer secret', runErrorAlerts: async () => ({ processed: 0, failed: false, enabled: false }) }
+    if (name === '@/lib/maintenance-job') return require('./helpers/maintenance.cjs').job
     throw new Error(name)
   }, ...globals }
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: {

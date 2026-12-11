@@ -1,8 +1,10 @@
 import 'server-only'
 import type { ErrorRecord } from './error-record'
+import { maintenanceConfig } from './maintenance'
 
 // This path must never call the application logger: DB failure must not recursively report itself.
 export async function errorStoreRpc(name: 'record_app_error' | 'prune_app_errors' | 'mark_error_job_recovered', args: object) {
+  if (maintenanceConfig().mode !== 'off') return { ok: false, reason: 'maintenance' }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return { ok: false, reason: 'not_configured' }

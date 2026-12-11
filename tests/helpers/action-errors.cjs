@@ -8,6 +8,10 @@ function load(file, imports = {}, logs = [], globals = {}) {
     console: { error: value => logs.push(JSON.parse(value)) }, require: name => {
       if (name === 'server-only') return {}
       if (name in imports) return imports[name]
+      if (name === './maintenance' || name === '@/lib/maintenance') return require('./maintenance.cjs').config
+      if (name === '@/lib/maintenance-server') return require('./maintenance.cjs').server
+      if (name === '@/lib/maintenance-job') return require('./maintenance.cjs').job
+      if (name === 'next/headers') return { cookies: async () => ({ getAll: () => [], delete() {} }) }
       if (name === './error-record' || name === '@/lib/error-record') return errorRecord
       if (name === 'next/server') return { after() {} }
       if (name === './error-store' || name === '@/lib/error-store') return { persistErrorRecord: async () => true }

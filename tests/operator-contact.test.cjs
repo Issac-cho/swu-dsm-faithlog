@@ -12,6 +12,7 @@ function load(file, imports = {}, globals = {}) {
     if (name === '@/lib/job-diagnostics') return { observeJob: (_operation, run) => run() }
     if (name === 'react/jsx-runtime') return require(name)
     if (Object.hasOwn(imports, name)) return imports[name]
+    if (name === '@/lib/maintenance-job') return require('./helpers/maintenance.cjs').job
     if (name === '@/lib/error-alerts-server') return { errorAlertCronAuthorized: request => request.headers.get('authorization') === 'Bearer test-secret', runErrorAlerts: async () => ({ processed: 0, failed: false, enabled: false }) }
     throw new Error(name)
   } }

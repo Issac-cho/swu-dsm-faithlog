@@ -1,3 +1,4 @@
+import { maintenanceJobResponse } from '@/lib/maintenance-job'
 import { observeJob } from '@/lib/job-diagnostics'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { notificationAdmin, pushConfigured, pushFailure, sendPush } from '@/lib/notifications-server'
@@ -7,6 +8,8 @@ export const runtime = 'nodejs'
 export const maxDuration = 60
 
 export async function GET(request: Request) {
+  const maintenance = await maintenanceJobResponse(request)
+  if (maintenance) return maintenance
   const secret = process.env.CRON_SECRET
   const auth = request.headers.get('authorization') || ''
   if (!secret || !timingSafeEqual(createHash('sha256').update(auth).digest(), createHash('sha256').update(`Bearer ${secret}`).digest())) return new Response(null, { status: 401 })

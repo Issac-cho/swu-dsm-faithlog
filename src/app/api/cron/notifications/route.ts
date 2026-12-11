@@ -1,3 +1,4 @@
+import { maintenanceJobResponse } from '@/lib/maintenance-job'
 import { observeJob } from '@/lib/job-diagnostics'
 import { timingSafeEqual, createHash } from 'node:crypto'
 import { notificationAdmin, pushConfigured, pushFailure, sendPush } from '@/lib/notifications-server'
@@ -59,6 +60,8 @@ async function scheduledNotifications(request: Request) {
 
 // Start the error lane independently: ordinary enqueue failures must not suppress alerts.
 export async function GET(request: Request) {
+  const maintenance = await maintenanceJobResponse(request)
+  if (maintenance) return maintenance
   if (!errorAlertCronAuthorized(request)) return new Response(null, { status: 401 })
   const [normal, alerts] = await Promise.all([scheduledNotifications(request), runErrorAlerts()])
   const result = await normal.json()

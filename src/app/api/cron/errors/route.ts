@@ -1,7 +1,10 @@
+import { maintenanceJobResponse } from '@/lib/maintenance-job'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { errorStoreRpc } from '@/lib/error-store'
 
 export async function GET(request: Request) {
+  const maintenance = await maintenanceJobResponse(request)
+  if (maintenance) return maintenance
   const secret = process.env.CRON_SECRET
   const auth = request.headers.get('authorization') || ''
   if (!secret || !timingSafeEqual(createHash('sha256').update(auth).digest(), createHash('sha256').update(`Bearer ${secret}`).digest())) return new Response(null, { status: 401 })

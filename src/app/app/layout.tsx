@@ -1,4 +1,6 @@
 import PostUnreadProvider from '@/components/PostUnreadProvider'
+import MaintenanceWatcher from '@/components/MaintenanceWatcher'
+import { maintenanceConfig } from '@/lib/maintenance'
 import OperatorPostBell from '@/components/OperatorPostBell'
 import CommunityTheme from '@/components/CommunityTheme'
 import { getCommunityTheme } from '@/lib/community-theme-server'
@@ -52,6 +54,11 @@ export default async function AppLayout({
 
   return (
     <>
+      <MaintenanceWatcher operator={isOperator} />
+      {maintenanceConfig().mode === 'verify' && <aside className="sticky top-0 z-20 bg-amber-100 px-4 py-3 text-center text-sm text-amber-950">
+        서비스 점검 · 운영자 검증 중입니다. 테스트한 변경은 실제 데이터에 반영됩니다.
+        <form action="/api/maintenance/logout" method="post" className="inline ml-3"><button className="underline">검증 종료</button></form>
+      </aside>}
       <CommunityTheme key={membership?.community_id || 'none'}
         communityId={membership?.community_id || null} initialTheme={theme.theme} />
     <PostUnreadProvider key={user.id} userId={user.id}>

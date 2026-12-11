@@ -5,12 +5,25 @@ import { createHash, randomBytes } from 'node:crypto'
 import * as webpush from 'web-push'
 import { validPushSubscription } from './notifications'
 import { failServerRead } from './server-errors'
+import { createClient as sessionClient } from '@/utils/supabase/server'
+import { assertMaintenanceAccess } from './maintenance-server'
+import { maintenanceConfig, maintenanceError } from './maintenance'
 
 export function notificationAdmin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) throw Object.assign(new Error('알림 서버 설정이 필요합니다.'), { code: 'INVALID_CONFIGURATION' })
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: {
+    fetch: async (input, init) => {
+      const mode = maintenanceConfig().mode
+      if (mode === 'locked') throw maintenanceError()
+      const access = await assertMaintenanceAccess(await sessionClient({ authOnly: true }))
+      const headers = new Headers(init?.headers)
+      headers.delete('x-maintenance-operator')
+      if (access.operator) headers.set('x-maintenance-operator', access.operator)
+      return fetch(input, { ...init, headers })
+    },
+  } })
 }
 
 export function pushConfigured() {
@@ -40,6 +53,8 @@ export async function detachPushDevice(userId?: string) {
 }
 
 export async function sendPush(subscription: unknown, payload: object, ttl: number, topic?: string) {
+  if (maintenanceConfig().mode === 'locked') throw maintenanceError()
+  await assertMaintenanceAccess(await sessionClient({ authOnly: true }))
   if (!validPushSubscription(subscription)) throw new Error('invalid_subscription')
   return webpush.sendNotification(subscription, JSON.stringify(payload), {
     vapidDetails: { subject: process.env.VAPID_SUBJECT!, publicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!, privateKey: process.env.VAPID_PRIVATE_KEY! },
