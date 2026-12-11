@@ -30,7 +30,7 @@ export default function CommunitySettings({ communityId, initialPassword }: { co
             if (pending) return
             const fd = new FormData(event.currentTarget)
             setPending(true)
-            const res = await trackAction('updateCommunityPassword', () => callAction(() => updateCommunityPassword(fd)))
+            const res = await trackAction('updateCommunityPassword', () => callAction('updateCommunityPassword', () => updateCommunityPassword(fd)))
             setPending(false)
             if (res.success) {
               markSaved()

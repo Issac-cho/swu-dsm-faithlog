@@ -29,11 +29,11 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
 
   async function load(reset = true) {
     if (tab === 'posts') {
-      const result = await callAction(() => contactPosts(reset ? 0 : posts.length, true))
+      const result = await callAction('contactPosts', () => contactPosts(reset ? 0 : posts.length, true))
       if (!result.data) { setError(result.error || '목록을 불러오지 못했습니다.'); return }
       setPosts(current => reset ? result.data : [...current, ...result.data]); setMore(result.data.length === 20)
     } else {
-      const result = await callAction(() => inquiryList(reset ? 0 : inquiries.length, unreadOnly))
+      const result = await callAction('inquiryList', () => inquiryList(reset ? 0 : inquiries.length, unreadOnly))
       if (!result.data) { setError(result.error || '목록을 불러오지 못했습니다.'); return }
       setInquiries(current => reset ? result.data : [...current, ...result.data]); setMore(result.data.length === 20)
     }
@@ -43,12 +43,12 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
     let active = true
     startTransition(async () => {
       if (tab === 'posts') {
-        const result = await callAction(() => contactPosts(0, true))
+        const result = await callAction('contactPosts', () => contactPosts(0, true))
         if (!active) return
         if (!result.data) { setError(result.error || '목록을 불러오지 못했습니다.'); return }
         setPosts(result.data); setMore(result.data.length === 20)
       } else {
-        const result = await callAction(() => inquiryList(0, unreadOnly))
+        const result = await callAction('inquiryList', () => inquiryList(0, unreadOnly))
         if (!active) return
         if (!result.data) { setError(result.error || '목록을 불러오지 못했습니다.'); return }
         setInquiries(result.data); setMore(result.data.length === 20)
@@ -66,7 +66,7 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
   function save(state: OperatorPost['state']) {
     if (!editing) return
     startTransition(async () => {
-      const result = await callAction(() => savePost(editing.id, editing.kind, editing.title, editing.body, state))
+      const result = await callAction('savePost', () => savePost(editing.id, editing.kind, editing.title, editing.body, state))
       if (result.error) { setError(result.error); return }
       setEditing(null); setPreview(false); setDirty(false); setStatus('공지를 저장했습니다.'); await load()
     })
@@ -80,7 +80,7 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
     {tab === 'posts' ? <>
       <Button disabled={pending} onClick={() => { setError(''); setDirty(false); setEditing({ id: crypto.randomUUID(), kind: 'notice', title: '', body: '', state: 'draft', published_at: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }) }}>공지 작성</Button>
       <div className="divide-y rounded-xl border">{posts.map(post => <button key={post.id} disabled={pending} className="w-full space-y-1 p-4 text-left hover:bg-muted" onClick={() => startTransition(async () => {
-        const result = await callAction(() => contactPost(post.id, true))
+        const result = await callAction('contactPost', () => contactPost(post.id, true))
         if (!result.data) { setError(result.error || '공지를 불러오지 못했습니다.'); return }
         setEditing(result.data); setDirty(false); setPreview(false); setError('')
       })}><span className="text-xs text-muted-foreground">{post.kind === 'update' ? '업데이트' : '공지'} · {states[post.state]}</span><span className="block break-words font-medium">{post.title}</span><span className="text-xs text-muted-foreground">{contactDate(post.published_at || post.created_at)}</span></button>)}</div>
@@ -88,7 +88,7 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
     </> : <>
       <div className="space-y-2 rounded-xl border p-4">
         <label className="flex items-center gap-2"><input type="checkbox" checked={enabled} disabled={pending} onChange={event => { const next = event.target.checked; startTransition(async () => {
-          const result = await callAction(() => setContactPreference(next))
+          const result = await callAction('setContactPreference', () => setContactPreference(next))
           if (result.error) { setError(result.error); return }
           setEnabled(next); setStatus('문의 요약 알림 설정을 저장했습니다.'); setError('')
         }) }} />문의 요약 알림 받기 (3시간마다)</label>
@@ -97,7 +97,7 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
       </div>
       <div className="flex items-center justify-between"><label className="flex items-center gap-2"><input type="checkbox" checked={unreadOnly} disabled={pending} onChange={event => setUnreadOnly(event.target.checked)} />안 읽은 문의만</label><Button variant="outline" disabled={pending} onClick={() => { router.refresh(); startTransition(() => load()) }}>새로고침</Button></div>
       <div className="divide-y rounded-xl border">{inquiries.map(item => <button key={item.id} disabled={pending} className="w-full space-y-1 p-4 text-left hover:bg-muted" onClick={() => startTransition(async () => {
-        const result = await callAction(() => readInquiry(item.id))
+        const result = await callAction('readInquiry', () => readInquiry(item.id))
         if (!result.data) { setError(result.error || '문의를 불러오지 못했습니다.'); return }
         setInquiry(result.data); setError(''); router.refresh(); await load()
       })}><span className="text-xs text-primary">{item.read_at ? '읽음' : '안 읽음'}</span><span className="block break-words font-medium">{item.title}</span><span className="text-xs text-muted-foreground">{item.sender.nickname || '닉네임 미설정'} · {contactDate(item.created_at)}</span></button>)}</div>
@@ -120,7 +120,7 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
           <Button type="button" disabled={pending || !preview} onClick={() => save('published')}>{editing.published_at ? '게시 내용 저장' : '발행'}</Button>
           {editing.published_at && <Button type="button" variant="outline" disabled={pending} onClick={() => save('hidden')}>게시 내리기</Button>}
           {!editing.published_at && posts.some(post => post.id === editing.id) && <Button type="button" variant="destructive" disabled={pending} onClick={() => { if (!window.confirm('이 초안을 삭제할까요?')) return; startTransition(async () => {
-            const result = await callAction(() => deleteDraft(editing.id))
+            const result = await callAction('deleteDraft', () => deleteDraft(editing.id))
             if (result.error) { setError(result.error); return }
             setEditing(null); setDirty(false); await load()
           }) }}>초안 삭제</Button>}

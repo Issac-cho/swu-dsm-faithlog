@@ -19,6 +19,7 @@ export async function POST(request: Request) {
       version: 1, event: 'application_error', source: 'browser', reference: report.reference,
       digest: report.digest, timestamp: report.timestamp, category, severity: errorSeverity(category),
       operation: report.operation, route: safeErrorRoute(report.route), code: report.code,
+      action: report.action, failureType: report.failureType,
       publicMessage: report.operation === 'browser.action' ? '브라우저에서 작업 응답을 확인하지 못했습니다.' : '브라우저에서 화면 처리 오류가 보고되었습니다.',
     }
     const saved = await errorStoreRpc('record_app_error', { p_record: record, p_actor: user.id })

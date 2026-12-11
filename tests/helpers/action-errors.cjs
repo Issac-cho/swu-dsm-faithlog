@@ -12,6 +12,7 @@ function load(file, imports = {}, logs = [], globals = {}) {
       if (name === 'next/server') return { after() {} }
       if (name === './error-store' || name === '@/lib/error-store') return { persistErrorRecord: async () => true }
       if (name === './client-errors') return clientErrors
+      if (name === '@/lib/job-diagnostics') return { observeJob: (_operation, run) => run() }
       throw new Error(`Unexpected import: ${name}`)
     }, ...globals }
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), {

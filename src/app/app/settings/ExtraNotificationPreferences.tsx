@@ -17,7 +17,7 @@ export default function ExtraNotificationPreferences({ communities, initialOpera
   function save(kind: 'operator_announcement' | 'community_announcement', community: string | null, enabled: boolean) {
     startTransition(async () => {
       try {
-        const result = await callAction(() => setExtraNotificationPreference(kind, community, enabled))
+        const result = await callAction('setExtraNotificationPreference', () => setExtraNotificationPreference(kind, community, enabled))
         if (result.error) { setStatus(result.error); return }
         if (kind === 'operator_announcement') setOperator(enabled)
         else if (community) setCommunitySettings(current => ({ ...current, [community]: enabled }))

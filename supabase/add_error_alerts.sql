@@ -92,7 +92,7 @@ BEGIN
  RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS capture_error_alert ON public.app_errors;
-CREATE TRIGGER capture_error_alert AFTER INSERT OR UPDATE ON public.app_errors FOR EACH ROW EXECUTE FUNCTION public.capture_error_alert();
+CREATE TRIGGER capture_error_alert AFTER INSERT OR UPDATE OF record ON public.app_errors FOR EACH ROW EXECUTE FUNCTION public.capture_error_alert();
 
 CREATE OR REPLACE FUNCTION public.enqueue_error_alerts() RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$

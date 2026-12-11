@@ -10,6 +10,7 @@ function load(file, imports = {}, globals = {}) {
   const context = { exports: {}, require: name => {
     if (name === '@/lib/action-errors' || name === './action-errors') return actionErrors
     if (name === '@/lib/client-action') return clientAction
+    if (name === '@/lib/job-diagnostics') return { observeJob: (_operation, run) => run() }
     if (Object.hasOwn(imports, name)) return imports[name]
     if (name === '@/lib/error-alerts-server') return { errorAlertCronAuthorized: request => request.headers.get('authorization') === 'Bearer secret', runErrorAlerts: async () => ({ processed: 0, failed: false, enabled: false }) }
     throw new Error(`Unexpected import ${name}`)

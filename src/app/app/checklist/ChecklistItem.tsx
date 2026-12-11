@@ -35,7 +35,7 @@ export default function ChecklistItemComponent({ item, record, date }: {
     setSaved(false)
     startTransition(async () => {
       try {
-        const result = await trackAction('updateRecordMemo', () => callAction(() => updateRecordMemo(item.id, date, value)), item.name === '통독' ? 'reading_memo_save' : 'application_memo_save')
+        const result = await trackAction('updateRecordMemo', () => callAction('updateRecordMemo', () => updateRecordMemo(item.id, date, value)), item.name === '통독' ? 'reading_memo_save' : 'application_memo_save')
         if (result.error) { setMemoError(result.error); return }
         savedMemo.current = value
         setSaved(true)
@@ -52,7 +52,7 @@ export default function ChecklistItemComponent({ item, record, date }: {
     startTransition(async () => {
       setOptimisticCompleted(checked)
       try {
-        const result = await trackAction('toggleRecord', () => callAction(() => toggleRecord(item.id, date, checked)), checked ? 'check_complete' : 'check_uncomplete')
+        const result = await trackAction('toggleRecord', () => callAction('toggleRecord', () => toggleRecord(item.id, date, checked)), checked ? 'check_complete' : 'check_uncomplete')
         if (result.error) { setCheckError(result.error); return }
         setSaved(true)
       } catch {
@@ -66,7 +66,7 @@ export default function ChecklistItemComponent({ item, record, date }: {
     setDeleteError('')
     startTransition(async () => {
       try {
-        const result = await trackAction('deleteCustomItem', () => callAction(() => deleteCustomItem(item.id)))
+        const result = await trackAction('deleteCustomItem', () => callAction('deleteCustomItem', () => deleteCustomItem(item.id)))
         if (result.error) setDeleteError(result.error)
       } catch {
         setDeleteError('연결을 확인하고 삭제를 다시 시도해 주세요.')

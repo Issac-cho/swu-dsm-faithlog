@@ -29,7 +29,7 @@ export default function PrayerSettings({ communityId, campaigns, notificationHre
       startTransition(async () => {
         setMessage('')
         try {
-          const result = await callAction(() => savePrayerCampaign(communityId, id || null, start, end, hours))
+          const result = await callAction('savePrayerCampaign', () => savePrayerCampaign(communityId, id || null, start, end, hours))
           if (result.error) { setMessage(result.error); return }
           markSaved()
           setMessage('일천번제 설정을 저장했습니다.')

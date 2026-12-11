@@ -67,7 +67,7 @@ export default function DashboardEditor({ communityId, modules, initialLayout }:
       </details>
       <Button disabled={pending} onClick={() => startTransition(async () => {
         try {
-          const result = await callAction(() => updateDashboardLayout(communityId, layout))
+          const result = await callAction('updateDashboardLayout', () => updateDashboardLayout(communityId, layout))
           if (result.error) { setMessage(result.error); return }
           markSaved()
           setMessage('대시보드 구성을 저장했습니다.')

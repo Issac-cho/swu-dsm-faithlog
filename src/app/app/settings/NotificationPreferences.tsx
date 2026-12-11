@@ -89,7 +89,7 @@ export default function NotificationPreferences({ community, active, initial }: 
       <label className="flex items-center gap-2"><input type="checkbox" checked={enabled} disabled={pending || (!active && !enabled)} onChange={e => {
         const next = e.target.checked
         work(async () => {
-          const result = await callAction(() => saveNotificationPreference(community, next))
+          const result = await callAction('saveNotificationPreference', () => saveNotificationPreference(community, next))
           if (result.error) throw new Error(result.error)
           setEnabled(next); setMessage(next ? '기도 알림 수신을 켰습니다. 등록된 기기로 받습니다.' : '모든 기기에서 이 공동체의 기도 알림 수신을 껐습니다.')
         })

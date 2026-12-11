@@ -9,6 +9,7 @@ function load(file, imports = {}, globals = {}) {
   const context = { exports: {}, Intl, URL, Response, require(name) {
     if (name === '@/lib/action-errors' || name === './action-errors') return actionErrors
     if (name === '@/lib/client-action') return clientAction
+    if (name === '@/lib/job-diagnostics') return { observeJob: (_operation, run) => run() }
     if (name === 'react/jsx-runtime') return require(name)
     if (Object.hasOwn(imports, name)) return imports[name]
     if (name === '@/lib/error-alerts-server') return { errorAlertCronAuthorized: request => request.headers.get('authorization') === 'Bearer secret', runErrorAlerts: async () => ({ processed: 0, failed: false, enabled: false }) }

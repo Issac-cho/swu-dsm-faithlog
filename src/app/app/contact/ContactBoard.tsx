@@ -26,7 +26,7 @@ export default function ContactBoard({ initial, initialError }: { initial: Omit<
   const [pending, startTransition] = useTransition()
   function load(reset = false) {
     startTransition(async () => {
-      const result = await callAction(() => contactPosts(reset ? 0 : posts.length))
+      const result = await callAction('contactPosts', () => contactPosts(reset ? 0 : posts.length))
       if (!result.data) { setError(result.error || '목록을 불러오지 못했습니다.'); return }
       setPosts(current => reset ? result.data : [...current, ...result.data])
       setMore(result.data.length === 20); setError(''); void unread.refresh(true)
@@ -51,7 +51,7 @@ export default function ContactBoard({ initial, initialError }: { initial: Omit<
     {error && !writing && <div role="alert" className="space-y-2"><p>{error}</p><Button variant="outline" disabled={pending} onClick={() => load(true)}>다시 시도</Button></div>}
     {!posts.length && !error && <p className="py-12 text-center text-muted-foreground">아직 등록된 운영자 공지가 없어요.</p>}
     <div className="divide-y rounded-xl border">{posts.map(item => <button key={item.id} disabled={pending} className="flex w-full items-start gap-3 p-4 text-left hover:bg-muted disabled:opacity-60" onClick={() => startTransition(async () => {
-      const result = await callAction(() => contactPost(item.id))
+      const result = await callAction('contactPost', () => contactPost(item.id))
       if (!result.data) { setError(result.error || '공지를 불러오지 못했습니다.'); return }
       setError(''); setPost(result.data)
     })}>
@@ -69,7 +69,7 @@ export default function ContactBoard({ initial, initialError }: { initial: Omit<
     <Dialog open={writing} onOpenChange={closeWriting}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
       <DialogTitle>운영자에게 보내기</DialogTitle><DialogDescription>궁금한 점이나 발견한 오류를 알려주세요.</DialogDescription>
       <form className="space-y-4" onSubmit={event => { event.preventDefault(); startTransition(async () => {
-        const result = await callAction(() => submitInquiry(requestId.current, title, body))
+        const result = await callAction('submitInquiry', () => submitInquiry(requestId.current, title, body))
         if (result.error) { setError(result.error); return }
         setWriting(false); setTitle(''); setBody(''); requestId.current = ''; setError(''); setMessage('운영자에게 메시지를 보냈어요.')
       }) }}>

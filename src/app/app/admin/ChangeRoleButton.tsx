@@ -30,7 +30,7 @@ export default function ChangeRoleButton({
 
     setLoading(true)
     try {
-      const res = await trackAction('changeMemberRole', () => callAction(() => changeMemberRole(membershipId, newRole)))
+      const res = await trackAction('changeMemberRole', () => callAction('changeMemberRole', () => changeMemberRole(membershipId, newRole)))
       if (res?.error) {
         alert(res.error)
       } else {

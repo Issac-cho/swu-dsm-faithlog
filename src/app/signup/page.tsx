@@ -17,7 +17,7 @@ export default function SignupPage() {
   async function handleSubmit(formData: FormData) {
     setIsPending(true)
     setError(null)
-    const result = await callAction(() => signup(formData))
+    const result = await callAction('signup', () => signup(formData))
     if (result?.error) {
       setError(result.error)
       setIsPending(false)

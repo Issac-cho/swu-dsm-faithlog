@@ -38,7 +38,7 @@ export default function NotificationSettings({ communityId, initial, campaigns, 
       startTransition(async () => {
         setStatus('')
         try {
-          const result = await callAction(() => savePrayerNotification({ community_id: communityId, campaign_id: campaign, start_time: startTime, interval_hours: intervalHours, messages, enabled }))
+          const result = await callAction('savePrayerNotification', () => savePrayerNotification({ community_id: communityId, campaign_id: campaign, start_time: startTime, interval_hours: intervalHours, messages, enabled }))
           if (result.error) { setStatus(result.error); return }
           markSaved()
           setStatus('알림 설정을 저장했습니다. 지난 시각의 알림은 발송하지 않습니다.')

@@ -25,7 +25,7 @@ export default function JoinCommunityClient() {
     if (!query) return
     setIsSearching(true)
     setError('')
-    const res = await callAction(() => searchCommunities(query))
+    const res = await callAction('searchCommunities', () => searchCommunities(query))
     if (res.error) { setError(res.error); setIsSearching(false); return }
     setResults(res.data || [])
     setIsSearching(false)
@@ -37,7 +37,7 @@ export default function JoinCommunityClient() {
     if (!selectedCommunity || isJoining) return
     setIsJoining(true)
     setError('')
-    const res = await callAction(() => joinCommunityAction(selectedCommunity.id, password))
+    const res = await callAction('joinCommunityAction', () => joinCommunityAction(selectedCommunity.id, password))
     if (res.error) {
       setError(res.error)
       setIsJoining(false)

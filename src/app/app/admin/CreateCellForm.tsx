@@ -23,7 +23,7 @@ export default function CreateCellForm({ communityId }: { communityId: string })
       setError('')
       startTransition(async () => {
         try {
-          const result = await trackAction('createCell', () => callAction(() => createCell(data)))
+          const result = await trackAction('createCell', () => callAction('createCell', () => createCell(data)))
           if (result.error) setError(result.error)
           else { form.reset(); setName('') }
         } catch { setError('셀을 추가하지 못했습니다. 다시 시도해주세요.') }

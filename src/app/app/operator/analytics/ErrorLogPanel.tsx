@@ -1,10 +1,10 @@
 import Link from 'next/link'
 import { formatInTimeZone } from 'date-fns-tz'
 import type { createClient } from '@/utils/supabase/server'
-import { ERROR_CATEGORIES, ERROR_SOURCES, categoryLabels, sourceLabels, validReference, type ErrorRecord } from '@/lib/error-record'
+import { ERROR_CATEGORIES, ERROR_SOURCES, categoryLabels, sourceLabels, clientFailureLabels, validReference, type ErrorRecord } from '@/lib/error-record'
 
 export type ErrorLogFilters = { q?: string; category?: string; source?: string; severity?: string; errorPage?: string }
-type Row = { reference: string; occurred_at: string; record: ErrorRecord; sources: ErrorRecord['source'][] }
+type Row = { job_recovered_at?: string | null; reference: string; occurred_at: string; record: ErrorRecord; sources: ErrorRecord['source'][] }
 
 export default async function ErrorLogPanel({ db, days, filters }: {
   db: Awaited<ReturnType<typeof createClient>>; days: number; filters: ErrorLogFilters
@@ -18,7 +18,7 @@ export default async function ErrorLogPanel({ db, days, filters }: {
   let rows: Row[] = []
   let failed = false
   if (!invalidReference) {
-    let query = db.from('app_errors').select('reference,occurred_at,record,sources')
+    let query = db.from('app_errors').select('reference,occurred_at,record,sources,job_recovered_at')
       .gte('occurred_at', new Date(new Date().getTime() - Math.min(days, 30) * 86400000).toISOString())
       .order('occurred_at', { ascending: false }).order('reference', { ascending: false })
       .range((page - 1) * 20, page * 20)
@@ -76,7 +76,10 @@ export default async function ErrorLogPanel({ db, days, filters }: {
                 {row.record.digest && <div><dt className="font-medium">기존 오류 번호</dt><dd>{row.record.digest}</dd></div>}
                 {row.record.code && <div><dt className="font-medium">원인 코드</dt><dd>{row.record.code}</dd></div>}
                 {row.record.status && <div><dt className="font-medium">응답 상태</dt><dd>{row.record.status}</dd></div>}
-                <div><dt className="font-medium">정제한 진단 정보</dt><dd><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">{JSON.stringify({ message: row.record.message, details: row.record.details, hint: row.record.hint, cause: row.record.cause, stack: row.record.stack }, null, 2)}</pre></dd></div>
+                {row.record.action && <div><dt className="font-medium">브라우저 요청 작업</dt><dd>{row.record.action}</dd></div>}
+                {row.record.failureType && <div><dt className="font-medium">브라우저 실패 유형</dt><dd>{clientFailureLabels[row.record.failureType]} ({row.record.failureType})</dd></div>}
+                {(row.record.source === 'job' || row.job_recovered_at) && <div><dt className="font-medium">예약 작업 후속 실행</dt><dd>{row.job_recovered_at ? `${formatInTimeZone(row.job_recovered_at, 'Asia/Seoul', 'yyyy/MM/dd HH:mm:ss')} 이후 준비 단계 성공 확인` : '후속 성공 확인 기록이 없습니다.'}</dd><p className="text-xs text-muted-foreground">같은 대기열 준비 단계의 성공 여부이며, 알림의 실제 수신을 뜻하지 않습니다.</p></div>}
+                <div><dt className="font-medium">정제한 진단 정보</dt><dd><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">{JSON.stringify({ message: row.record.message, details: row.record.details, hint: row.record.hint, cause: row.record.cause, connectionCodes: row.record.connectionCodes, stack: row.record.stack }, null, 2)}</pre></dd></div>
                 {row.sources.includes('browser') && <div className="text-xs text-muted-foreground">브라우저 보고는 클라이언트 관측값입니다. 작업의 실제 저장 여부를 보장하지 않습니다.</div>}
               </dl>
             </details>

@@ -58,7 +58,7 @@ export default function TalentPolicyManager({ policies, communityId }: { policie
 
   const handleSaveBase = async (policyId: string) => {
     setIsPending(true)
-    const result = await trackAction('updateTalentPolicy', () => callAction(() => updateTalentPolicy(policyId, editAmount)))
+    const result = await trackAction('updateTalentPolicy', () => callAction('updateTalentPolicy', () => updateTalentPolicy(policyId, editAmount)))
     setIsPending(false)
     if (result.success) {
       setEditingId(null)
@@ -90,7 +90,7 @@ export default function TalentPolicyManager({ policies, communityId }: { policie
     }
 
     setIsPending(true)
-    const result = await trackAction('createBonusPolicy', () => callAction(() => createBonusPolicy(
+    const result = await trackAction('createBonusPolicy', () => callAction('createBonusPolicy', () => createBonusPolicy(
       communityId,
       bonusItem,
       bonusAmount,
@@ -116,7 +116,7 @@ export default function TalentPolicyManager({ policies, communityId }: { policie
   const handleDeleteBonus = async (policyId: string) => {
     if (!confirm('정말 삭제하시겠습니까?')) return
     setIsPending(true)
-    const result = await trackAction('deleteBonusPolicy', () => callAction(() => deleteBonusPolicy(policyId, communityId)))
+    const result = await trackAction('deleteBonusPolicy', () => callAction('deleteBonusPolicy', () => deleteBonusPolicy(policyId, communityId)))
     setIsPending(false)
     if (!result.success) {
       alert('삭제 실패: ' + result.error)

@@ -63,6 +63,17 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 `node --test tests/*.test.cjs`로 수집 형식·민감정보 비노출·조회 필터·권한 경계·브라우저 오프라인 재전송을 검증합니다. SQL 검증은 새 로컬 테스트 DB에서 `psql -v ON_ERROR_STOP=1 -f tests/error-records.sql`로 실행합니다. 테스트는 모듈/RLS 기초 스키마를 생성하므로 운영 DB에서 실행하지 않습니다. 서버/브라우저 기록 병합, 일반 회원 쓰기/조회 차단, 수집량 제한, 재전송 허용, 30일 정리를 검사합니다.
 
+### 오류 진단 정보 보강
+
+`supabase/add_error_records.sql` 적용 환경에서는 **`supabase/add_error_diagnostics.sql`을 먼저 실행한 뒤 앱을 배포**합니다. 새 환경 변수는 없습니다. 오류 알림 SQL을 다시 적용해도 후속 성공 기록으로 알림을 재생성하지 않습니다.
+
+- JWT 진단은 정확히 일치하는 `JWT expired`, `JWT issued at future`, `JWT not yet valid`만 원문을 보존합니다. 이미 생략된 과거 원문은 복구할 수 없습니다.
+- 브라우저 작업은 `callAction('작업명', 실행함수)`로 명시하고, 허용한 작업명과 통신·시간 초과·배포 불일치 등의 유형만 기록합니다. 입력값이나 원문 예외는 보내지 않습니다.
+- 네트워크 원인에서는 `ETIMEDOUT`, `ECONNRESET` 등 허용한 코드만 추출합니다. 주소와 자유 형식 상세는 계속 생략합니다.
+- 예약 작업의 같은 대기열 준비 단계가 나중에 성공하면 기존 오류의 `job_recovered_at`에 표시합니다. 실제 알림 수신 확인은 아니며, 성공을 새 장애로 저장하거나 실패 작업을 자동 재시도하지 않습니다.
+
+새 로컬 테스트 DB에서 `psql -v ON_ERROR_STOP=1 -f tests/error-diagnostics.sql`로 후속 성공의 범위·권한·중복 방지를 검사합니다. 운영 DB에서는 테스트 SQL을 실행하지 않습니다.
+
 ### 저장·삭제 오류와 운영 반영
 
 체크리스트·기도·다짐/평가·회원/공동체 관리·설정·알림의 Server Actions와 기기/발송 API는 실패 시 공통 오류 처리와 서버 로그를 사용합니다. 입력/로그인/권한/대상 없음/충돌/일시 장애/서버 설정/기타 오류를 구분하며, DB의 권한 오류(`42501`)는 사용자 권한 문제로 단정하지 않습니다. DB 업무 규칙 오류(`P0001`)도 작업별로 허용한 문구만 표시합니다. 로그의 `category`와 `publicMessage`는 안전하게 변환한 분류/문구입니다. 실제 DB 실패와 처리되지 않은 예외에는 문의 번호가 포함됩니다. 단순 입력 검증 실패는 서버 장애 로그를 남기지 않습니다.

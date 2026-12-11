@@ -19,7 +19,7 @@ export default function ResetTalentsButton({ communityId }: { communityId: strin
     if (!confirmed) return
 
     startTransition(async () => {
-      const result = await trackAction('resetCommunityTalents', () => callAction(() => resetCommunityTalents(communityId)))
+      const result = await trackAction('resetCommunityTalents', () => callAction('resetCommunityTalents', () => resetCommunityTalents(communityId)))
       if (result.error) {
         alert('초기화 실패: ' + result.error)
       } else {

@@ -22,7 +22,7 @@ export default function CreateCommunityClient() {
     if (!name.trim()) return
     setIsPending(true)
     setError('')
-    const res = await callAction(() => createCommunityAction(name.trim(), requestId))
+    const res = await callAction('createCommunityAction', () => createCommunityAction(name.trim(), requestId))
     if (res.error) {
       setError(res.error)
       setIsPending(false)

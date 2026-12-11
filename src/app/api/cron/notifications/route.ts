@@ -1,3 +1,4 @@
+import { observeJob } from '@/lib/job-diagnostics'
 import { timingSafeEqual, createHash } from 'node:crypto'
 import { notificationAdmin, pushConfigured, pushFailure, sendPush } from '@/lib/notifications-server'
 import { notificationPath } from '@/lib/notifications'
@@ -16,16 +17,16 @@ async function scheduledNotifications(request: Request) {
   }
   if (!pushConfigured()) return Response.json(actionFailure('cron.configuration', { code: 'INVALID_CONFIGURATION' }), { status: 503 })
   const db = notificationAdmin()
-  const { error } = await db.rpc('enqueue_prayer_notifications')
+  const { error } = await observeJob('cron.enqueue_prayer_notifications', () => db.rpc('enqueue_prayer_notifications'))
   if (error) return Response.json(actionFailure('cron.enqueue_prayer_notifications', error), { status: 503 })
-  const { error: itemError } = await db.rpc('enqueue_notification_items')
+  const { error: itemError } = await observeJob('cron.enqueue_notification_items', () => db.rpc('enqueue_notification_items'))
   if (itemError) return Response.json(actionFailure('cron.enqueue_notification_items', itemError), { status: 503 })
-  const { error: checklistError } = await db.rpc('enqueue_checklist_alarms')
+  const { error: checklistError } = await observeJob('cron.enqueue_checklist_alarms', () => db.rpc('enqueue_checklist_alarms'))
   if (checklistError) return Response.json(actionFailure('cron.enqueue_checklist_alarms', checklistError), { status: 503 })
   const started = Date.now()
   let processed = 0
   let failed = false
-  const { error: digestError } = await db.rpc('enqueue_operator_digest')
+  const { error: digestError } = await observeJob('cron.enqueue_operator_digest', () => db.rpc('enqueue_operator_digest'))
   if (digestError) { actionFailure('cron.enqueue_operator_digest', digestError); failed = true }
   // Each lane claims one item immediately before sending; SQL locks coordinate overlapping cron requests.
   await Promise.all(['community_prayer', 'community_announcement', 'operator_announcement', 'checklist_reminder', 'cell_competition', 'operator_digest'].map(async kind => {

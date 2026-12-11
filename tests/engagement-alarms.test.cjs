@@ -61,7 +61,7 @@ test('personal settings keep four independent switches; save failure keeps edite
     useTransition: () => [false, fn => { task = fn() }],
   }
   const View = load('src/app/app/settings/EngagementAlarmPreferences.tsx', {
-    react: hooks, '@/lib/client-action': { callAction: run => run() }, '@/lib/engagement-alarms': helpers, '@/lib/notifications': notifications,
+    react: hooks, '@/lib/client-action': { callAction: (_action, run) => run() }, '@/lib/engagement-alarms': helpers, '@/lib/notifications': notifications,
     '../notifications/engagement-actions': { saveChecklistAlarm: async (...args) => { calls.push(args); return fail ? { error: 'Save failed' } : { success: true } },
       setRankAlarmPreference: async () => ({ error: 'Save failed' }) },
     '@/components/ui/input': { Input: 'input' }, '@/components/ui/button': { Button: 'button' },

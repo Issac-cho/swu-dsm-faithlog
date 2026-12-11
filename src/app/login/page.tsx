@@ -36,7 +36,7 @@ export default function LoginPage() {
   async function handleSubmit(formData: FormData) {
     setIsPending(true)
     setError(null)
-    const result = await callAction(() => login(formData))
+    const result = await callAction('login', () => login(formData))
     if (result?.error) {
       setError(result.error)
       setIsPending(false)

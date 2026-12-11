@@ -43,7 +43,7 @@ export default function ProfileForm({
     formData.append('name', name)
     formData.append('avatarIcon', avatarIcon)
     
-    const res = await trackAction('updateProfile', () => callAction(() => updateProfile(formData)))
+    const res = await trackAction('updateProfile', () => callAction('updateProfile', () => updateProfile(formData)))
     if (res.error) {
       alert(res.error)
     } else {

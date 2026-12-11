@@ -18,7 +18,7 @@ export default function LeaveCommunityButton({ communityName }: { communityName:
     
     setIsPending(true)
     try {
-      const res = await trackAction('leaveCommunity', () => callAction(() => leaveCommunity()))
+      const res = await trackAction('leaveCommunity', () => callAction('leaveCommunity', () => leaveCommunity()))
       if (res?.error) {
         alert('오류가 발생했습니다: ' + res.error)
         setIsPending(false)

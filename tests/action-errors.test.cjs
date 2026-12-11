@@ -22,12 +22,12 @@ test('only operation-specific business messages cross the boundary; SQL permissi
 
 test('lost action responses produce an actionable failure without retrying or exposing transport text', async () => {
   let calls = 0
-  const result = await clientAction.callAction(async () => { calls++; throw new Error('private transport response') })
+  const result = await clientAction.callAction('saveReflection', async () => { calls++; throw new Error('private transport response') })
   assert.equal(calls, 1)
   assert.match(result.error, /처리 여부/)
   assert.doesNotMatch(result.error, /private transport/)
   const redirect = { digest: 'NEXT_REDIRECT;replace;/login;307;' }
-  await assert.rejects(clientAction.callAction(async () => { throw redirect }), error => error === redirect)
+  await assert.rejects(clientAction.callAction('saveReflection', async () => { throw redirect }), error => error === redirect)
 })
 
 function actions(file, client, logs = []) {

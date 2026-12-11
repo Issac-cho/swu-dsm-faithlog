@@ -31,7 +31,7 @@ export default function CellManager({ cells }: { cells: Cell[] }) {
   const handleSave = (cellId: string) => {
     if (!editName.trim()) return
     startTransition(async () => {
-      const result = await trackAction('renameCell', () => callAction(() => renameCell(cellId, editName)))
+      const result = await trackAction('renameCell', () => callAction('renameCell', () => renameCell(cellId, editName)))
       if (result.error) {
         alert(result.error)
       } else {
@@ -46,7 +46,7 @@ export default function CellManager({ cells }: { cells: Cell[] }) {
     )
     if (!confirmed) return
     startTransition(async () => {
-      const result = await trackAction('deleteCell', () => callAction(() => deleteCell(cell.id)))
+      const result = await trackAction('deleteCell', () => callAction('deleteCell', () => deleteCell(cell.id)))
       if (result.error) alert(result.error)
     })
   }

@@ -16,7 +16,7 @@ export default function ClaimBonusButton({ weekStart }: { weekStart: string }) {
   const handleClaim = () => {
     startTransition(async () => {
       try {
-        const result = await trackAction('claimPerfectWeekBonus', () => callAction(() => claimPerfectWeekBonus(weekStart)))
+        const result = await trackAction('claimPerfectWeekBonus', () => callAction('claimPerfectWeekBonus', () => claimPerfectWeekBonus(weekStart)))
         if (result.success) {
           setClaimed(true)
         } else {

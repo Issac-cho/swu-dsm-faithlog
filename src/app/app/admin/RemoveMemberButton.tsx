@@ -16,7 +16,7 @@ export default function RemoveMemberButton({ membershipId, memberName }: { membe
     
     setIsPending(true)
     try {
-      const result = await trackAction('removeMember', () => callAction(() => removeMember(membershipId)))
+      const result = await trackAction('removeMember', () => callAction('removeMember', () => removeMember(membershipId)))
       if (result.error) { alert(result.error); return }
       alert('성공적으로 내보냈습니다.')
     } catch {

@@ -40,7 +40,7 @@ export default function AdminShepherdManager({
     if (!shepherdId || !sheepId || shepherdId === sheepId) return
 
     startTransition(async () => {
-      const result = await trackAction('assignShepherd', () => callAction(() => assignShepherd(shepherdId, sheepId, communityId)))
+      const result = await trackAction('assignShepherd', () => callAction('assignShepherd', () => assignShepherd(shepherdId, sheepId, communityId)))
       if (result.error) { alert(result.error); return }
       setShepherdId('')
       setSheepId('')
@@ -49,7 +49,7 @@ export default function AdminShepherdManager({
 
   const handleRemove = (relId: string) => {
     startTransition(async () => {
-      const result = await trackAction('removeShepherd', () => callAction(() => removeShepherd(relId)))
+      const result = await trackAction('removeShepherd', () => callAction('removeShepherd', () => removeShepherd(relId)))
       if (result.error) alert(result.error)
     })
   }

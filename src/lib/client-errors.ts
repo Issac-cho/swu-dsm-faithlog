@@ -1,6 +1,6 @@
 'use client'
 
-import { safeErrorRoute, validClientError, validReference, type ClientErrorReport } from './error-record'
+import { CLIENT_ACTION_NAMES, safeErrorRoute, validClientError, validReference, type ClientErrorReport, type ClientActionName, type ClientFailureType } from './error-record'
 
 const storageKey = 'faithlog-error-reports-v1'
 let queue: ClientErrorReport[] = []
@@ -49,7 +49,21 @@ export async function flushClientErrors() {
   }
 }
 
-export function reportClientError(operation: ClientErrorReport['operation'], error: unknown, fallbackReference?: string): string {
+export function clientFailureType(error: unknown): ClientFailureType {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline'
+  const info = typeof error === 'object' && error !== null ? error as { name?: unknown; message?: unknown; digest?: unknown } : {}
+  const message = typeof info.message === 'string' ? info.message.slice(0, 1000) : ''
+  if (validReference(info.digest) || typeof info.digest === 'string' && /^\d{1,20}$/.test(info.digest)) return 'server_error'
+  if (/Failed to find Server Action|Server Action .* was not found|Unrecognized action ID/i.test(message)) return 'deployment_mismatch'
+  if (info.name === 'ChunkLoadError' || /Loading chunk .* failed|Failed to fetch dynamically imported module/i.test(message)) return 'asset_load'
+  if (/An unexpected response was received from the server/i.test(message)) return 'unexpected_response'
+  if (info.name === 'TimeoutError') return 'timeout'
+  if (info.name === 'AbortError') return 'aborted'
+  if (/^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?|Network request failed|fetch failed|Network connection lost\.?)$/i.test(message)) return 'network_error'
+  return 'unknown'
+}
+
+export function reportClientError(operation: ClientErrorReport['operation'], error: unknown, fallbackReference?: string, action?: ClientActionName): string {
   let reference = validReference(fallbackReference) ? fallbackReference : '수집 불가'
   try {
     const info = typeof error === 'object' && error !== null ? error as { digest?: unknown; name?: unknown } : {}
@@ -66,7 +80,8 @@ export function reportClientError(operation: ClientErrorReport['operation'], err
     if (seen.size >= 100) seen.clear()
     seen.add(key)
     const name = ['TypeError', 'ReferenceError', 'SyntaxError', 'ChunkLoadError', 'Error'].includes(String(info.name)) ? String(info.name) : undefined
-    queue.push({ reference, digest, timestamp: new Date().toISOString(), operation, route, code: typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : name })
+    queue.push({ reference, digest, timestamp: new Date().toISOString(), operation, route, code: typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : name,
+      failureType: clientFailureType(error), action: operation === 'browser.action' && CLIENT_ACTION_NAMES.includes(action as ClientActionName) ? action : undefined })
     saveQueue()
     if (!timer) timer = setTimeout(() => { timer = undefined; void flushClientErrors() }, 1000)
   } catch { /* Monitoring must never break the original error handling. */ }

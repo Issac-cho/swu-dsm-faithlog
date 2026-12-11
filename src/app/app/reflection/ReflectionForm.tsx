@@ -27,7 +27,7 @@ export default function ReflectionForm({
     if (!content.trim()) return
 
     startTransition(async () => {
-      const res = await trackAction('saveReflection', () => callAction(() => saveReflection(communityId, weekStartDate, type, content)), type === 'commitment' ? 'commitment_save' : 'review_save')
+      const res = await trackAction('saveReflection', () => callAction('saveReflection', () => saveReflection(communityId, weekStartDate, type, content)), type === 'commitment' ? 'commitment_save' : 'review_save')
       if (res.error) {
         alert('저장에 실패했습니다: ' + res.error)
         setIsSaved(false)

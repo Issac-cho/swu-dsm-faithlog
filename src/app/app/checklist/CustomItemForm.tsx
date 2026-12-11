@@ -22,7 +22,7 @@ export default function CustomItemForm({ communityId }: { communityId: string })
     setSaved(false)
     startTransition(async () => {
       try {
-        const result = await trackAction('addCustomItem', () => callAction(() => addCustomItem(communityId, name.trim())))
+        const result = await trackAction('addCustomItem', () => callAction('addCustomItem', () => addCustomItem(communityId, name.trim())))
         if (result.error) { setError(result.error); return }
         setName('')
         setSaved(true)

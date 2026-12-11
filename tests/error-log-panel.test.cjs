@@ -41,6 +41,16 @@ test('invalid search cannot inject PostgREST filters or issue a query; DB failur
   assert.doesNotMatch(errorHtml, /조건에 맞는 수집 기록이 없습니다/)
 })
 
+test('operator details expose named diagnostics and accurately scope later job success', async () => {
+  const ui = setup({ data: [{ ...fixture, job_recovered_at: new Date().toISOString(), record: { ...fixture.record, action: 'toggleRecord', failureType: 'deployment_mismatch', connectionCodes: ['ETIMEDOUT'], source: 'job' } }], error: null })
+  const html = await ui.render({})
+  assert.match(html, /toggleRecord/)
+  assert.match(html, /deployment_mismatch/)
+  assert.match(html, /ETIMEDOUT/)
+  assert.match(html, /준비 단계 성공 확인/)
+  assert.match(html, /실제 수신을 뜻하지 않습니다/)
+})
+
 test('operator authorization is required before error/usage access, and error panel survives usage summary failure', async () => {
   let operator = null, reads = 0
   const Page = load('src/app/app/operator/analytics/page.tsx', {

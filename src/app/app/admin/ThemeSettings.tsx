@@ -38,7 +38,7 @@ export default function ThemeSettings({ communityId, communityName, initialTheme
         setError('')
         setMessage('')
         startTransition(async () => {
-          const result = await callAction(() => updateCommunityTheme(communityId, requested))
+          const result = await callAction('updateCommunityTheme', () => updateCommunityTheme(communityId, requested))
           if (result.error) {
             setError(result.error)
             return

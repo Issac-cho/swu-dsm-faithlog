@@ -24,7 +24,7 @@ function CommunityAlarms({ community: c }: { community: EngagementCommunity }) {
   const [pending, startTransition] = useTransition()
   function rank(kind: 'cell_overtaken' | 'cell_leader', enabled: boolean) {
     startTransition(async () => {
-      const result = await callAction(() => setRankAlarmPreference(c.id, kind, enabled))
+      const result = await callAction('setRankAlarmPreference', () => setRankAlarmPreference(c.id, kind, enabled))
       if (result.error) { setStatus(result.error); return }
       if (kind === 'cell_overtaken') setOvertaken(enabled); else setLeader(enabled)
       setStatus(enabled ? '이후 발생하는 순위 알림을 받습니다.' : '선택한 순위 알림 수신을 껐습니다.')
@@ -32,7 +32,7 @@ function CommunityAlarms({ community: c }: { community: EngagementCommunity }) {
   }
   return <Card><CardHeader><CardTitle>{c.name} · 개인 체크리스트·셀 경쟁 알림</CardTitle></CardHeader><CardContent className="space-y-5">
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); startTransition(async () => {
-      const result = await callAction(() => saveChecklistAlarm(c.id, { start_time: start, interval_hours: interval, enabled_items: items }))
+      const result = await callAction('saveChecklistAlarm', () => saveChecklistAlarm(c.id, { start_time: start, interval_hours: interval, enabled_items: items }))
       setStatus(result.error || '저장했습니다. 미완료인 항목만 알림을 보내며 완료하면 당일 남은 알림을 멈춥니다.')
     }) }}>
       <fieldset disabled={pending} className="space-y-3"><legend className="font-medium">미완료 체크리스트 알림</legend>

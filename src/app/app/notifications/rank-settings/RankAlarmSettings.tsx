@@ -15,7 +15,7 @@ export default function RankAlarmSettings({ community, name, available, initial 
     <p className="text-sm">발생한 추월과 1위 변경마다 알림을 보냅니다. 같은 사건의 중복만 막고 10분·일일 발송 제한은 두지 않습니다.</p>
     {!available && <p>사용하려면 공동체 알림·셀·달란트 모듈을 켜주세요. 사용 중지는 가능합니다.</p>}
     <form onSubmit={e => { e.preventDefault(); startTransition(async () => {
-      const result = await callAction(() => saveRankAlarmSettings(community, overtaken, leader))
+      const result = await callAction('saveRankAlarmSettings', () => saveRankAlarmSettings(community, overtaken, leader))
       setStatus(result.error || '공동체 순위 알림 설정을 저장했습니다. 구성원이 각자 수신을 켜야 받습니다.')
     }) }} className="space-y-3"><fieldset disabled={pending} className="space-y-3">
       <legend className="sr-only">공동체 셀 경쟁 알림 사용 여부</legend>

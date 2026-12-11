@@ -1,3 +1,4 @@
+import { observeJob } from '@/lib/job-diagnostics'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { notificationAdmin, pushConfigured, pushFailure, sendPush } from '@/lib/notifications-server'
 import { actionFailure } from '@/lib/action-errors'
@@ -12,8 +13,8 @@ export async function GET(request: Request) {
   try {
     if (!pushConfigured()) return Response.json(actionFailure('operatorDigest.configuration', { code: 'INVALID_CONFIGURATION' }), { status: 503 })
     const db = notificationAdmin()
-    const { error } = await db.rpc('enqueue_operator_digest')
-    if (error) return Response.json(actionFailure('operatorDigest.enqueue', error), { status: 503 })
+    const { error } = await observeJob('cron.enqueue_operator_digest', () => db.rpc('enqueue_operator_digest'))
+    if (error) return Response.json(actionFailure('cron.enqueue_operator_digest', error), { status: 503 })
     const started = Date.now()
     let processed = 0
     let failed = false
