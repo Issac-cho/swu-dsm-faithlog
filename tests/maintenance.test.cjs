@@ -175,6 +175,20 @@ test('locked server factory and middleware never initialize Auth, including old 
   assert.equal(initialized, 0)
 })
 
+test('server factory waits for a request before locked denial so prerendering never throws maintenance errors', async () => {
+  const prerenderStop = new Error('request boundary')
+  const settings = load('src/lib/maintenance.ts', {}, [], { process: env('locked') })
+  let backend = 0
+  const factory = load('src/utils/supabase/server.ts', {
+    '@supabase/ssr': { createServerClient() { backend++; throw Error('No Auth during build') } },
+    'next/server': { connection: async () => { throw prerenderStop } },
+    'next/headers': { cookies: async () => { backend++; throw Error('No cookies during build') } },
+    '@/lib/maintenance': settings, '@/lib/maintenance-server': guard('locked'),
+  })
+  await assert.rejects(factory.createClient(), error => error === prerenderStop)
+  assert.equal(backend, 0)
+})
+
 test('service-role writes receive only server-verified operator identity and locked push never sends', async () => {
   for (const [mode, operator, verifier] of [['locked', true, false], ['verify', true, false], ['verify', false, true]]) {
     const user = operator ? 'operator' : 'test-member'

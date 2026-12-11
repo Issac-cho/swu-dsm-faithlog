@@ -1,9 +1,12 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { connection } from 'next/server'
 import { assertMaintenanceAccess } from '@/lib/maintenance-server'
 import { maintenanceConfig, maintenanceError } from '@/lib/maintenance'
 
 export async function createClient(options?: { authOnly?: boolean }) {
+  // Maintenance checks belong to requests, including when locked returns before cookies().
+  await connection()
   if (!options?.authOnly && maintenanceConfig().mode === 'locked') throw maintenanceError()
   const cookieStore = await cookies()
 

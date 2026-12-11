@@ -13,7 +13,7 @@ function load(file, imports = {}, logs = [], globals = {}) {
       if (name === '@/lib/maintenance-job') return require('./maintenance.cjs').job
       if (name === 'next/headers') return { cookies: async () => ({ getAll: () => [], delete() {} }) }
       if (name === './error-record' || name === '@/lib/error-record') return errorRecord
-      if (name === 'next/server') return { after() {} }
+      if (name === 'next/server') return { after() {}, connection: async () => {} }
       if (name === './error-store' || name === '@/lib/error-store') return { persistErrorRecord: async () => true }
       if (name === './client-errors') return clientErrors
       if (name === '@/lib/job-diagnostics') return { observeJob: (_operation, run) => run() }
