@@ -1,5 +1,7 @@
 # 서비스 점검 모드 운영 절차
 
+두 테스트 계정 자동 검증: `maintenance_test_setup.md`의 최초 설정 후 verify 단계에서 `npm run test:maintenance`를 실행한다. 실제 운영 실행 전 로컬 가짜 환경 검증과 운영 검증의 구별, 복원 절차를 확인한다.
+
 구현일: 2026-12-11. 운영 Supabase에는 아직 적용하지 않았다. PRD: `서비스_점검_모드_PRD.md`.
 
 ## 최초 설치 (정상 운영 중, off)

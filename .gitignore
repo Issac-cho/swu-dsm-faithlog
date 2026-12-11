@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+/.maintenance-results/
 
 # next.js
 /.next/

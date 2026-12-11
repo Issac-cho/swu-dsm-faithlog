@@ -64,7 +64,11 @@ export default async function AppLayout({
       <CommunityTheme key={membership?.community_id || 'none'}
         communityId={membership?.community_id || null} initialTheme={theme.theme} />
     <PostUnreadProvider key={user.id} userId={user.id}>
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="min-h-screen flex flex-col bg-background"
+      data-maintenance-user={verifying ? user.id : undefined}
+      data-maintenance-community={verifying ? membership?.community_id : undefined}
+      data-maintenance-role={verifying ? membership?.role : undefined}
+      data-maintenance-supabase={verifying ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin : undefined}>
       <header className="sticky top-0 z-10 flex min-h-16 items-center justify-between gap-2 border-b bg-background px-3 md:px-6">
         <div className="flex min-w-0 items-center gap-1 sm:gap-4 [&>button]:mr-0">
           <BackButton />
