@@ -9,9 +9,56 @@ function guard(mode) {
   const settings = load('src/lib/maintenance.ts', {}, [], { process: env(mode) })
   return load('src/lib/maintenance-server.ts', { './maintenance': settings }, [], { AbortSignal })
 }
-function client(mode, operator = false, user = 'operator', error = null) {
-  return { rpc: () => ({ abortSignal: async () => ({ data: { mode, operator, user_id: user }, error }) }), auth: { getUser: async () => ({ data: { user: { id: user } }, error: null }) } }
+function client(mode, operator = false, user = 'operator', error = null, verifier = false) {
+  return { rpc: () => ({ abortSignal: async () => ({ data: { mode, operator, verifier, user_id: user }, error }) }), auth: { getUser: async () => ({ data: { user: { id: user } }, error: null }) } }
 }
+
+test('designated test accounts enter verify without receiving system operator privileges', async () => {
+  for (const id of ['test-admin', 'test-member']) {
+    const db = client('verify', false, id, null, true)
+    const access = await guard('verify').maintenanceAccess(db)
+    assert.equal(access.allowed, true)
+    assert.equal(access.operator, null)
+    assert.equal(access.verifier, id)
+    assert.equal((await guard('locked').maintenanceAccess(db)).allowed, false)
+    assert.equal((await guard('verify').maintenanceAccess(client('locked', false, id, null, true))).allowed, false)
+    db.auth.getUser = async () => ({ data: { user: { id: 'forged' } } })
+    assert.equal((await guard('verify').maintenanceAccess(db)).allowed, false)
+  }
+})
+
+test('designated member login passes the guard before device changes, without operator promotion', async () => {
+  const calls = []
+  const settings = load('src/lib/maintenance.ts', {}, [], { process: env('verify') })
+  const db = client('verify', false, 'test-member', null, true)
+  db.auth.signInWithPassword = async () => { calls.push('signin'); return {} }
+  const auth = load('src/app/auth/actions.ts', {
+    '@/lib/action-errors': actionErrors, '@/lib/maintenance': settings, '@/lib/maintenance-server': guard('verify'),
+    '@/utils/supabase/server': { createClient: async () => db },
+    '@/lib/notifications-server': { detachPushDevice: async () => calls.push('detach') },
+    'next/cache': { revalidatePath: () => calls.push('revalidate') },
+    'next/navigation': { redirect: url => calls.push(url) },
+  })
+  const form = new FormData(); form.set('email', 'fixture@example.test'); form.set('password', 'fixture')
+  await auth.login(form)
+  assert.deepEqual(calls, ['signin', 'detach', 'revalidate', '/app/dashboard'])
+})
+
+test('watcher retains admitted test users in verify and still redirects everyone in locked', async () => {
+  for (const [mode, verifyAllowed, redirected] of [['verify', true, false], ['verify', false, true], ['locked', true, true], ['off', false, false]]) {
+    const destinations = []
+    const watcher = load('src/components/MaintenanceWatcher.tsx', {
+      react: { useEffect: callback => callback() }, 'next/navigation': { usePathname: () => '/app/checklist' },
+    }, [], { AbortSignal, setInterval: () => 1, clearInterval() {},
+      document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
+      window: { location: { replace: url => destinations.push(url) }, addEventListener() {}, removeEventListener() {} },
+      fetch: async () => ({ ok: true, json: async () => ({ mode }) }),
+    })
+    watcher.default({ verifyAllowed })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(destinations.length, redirected ? 1 : 0)
+  }
+})
 
 test('mode parser defaults off, fails closed, validates timezone and never auto releases', () => {
   assert.equal(config.maintenanceConfig({}).mode, 'off')
@@ -129,14 +176,15 @@ test('locked server factory and middleware never initialize Auth, including old 
 })
 
 test('service-role writes receive only server-verified operator identity and locked push never sends', async () => {
-  for (const mode of ['locked', 'verify']) {
+  for (const [mode, operator, verifier] of [['locked', true, false], ['verify', true, false], ['verify', false, true]]) {
+    const user = operator ? 'operator' : 'test-member'
     let options, sent = 0, fetched = 0, header
     const settings = load('src/lib/maintenance.ts', {}, [], { process: env(mode) })
     const server = load('src/lib/notifications-server.ts', {
       '@supabase/supabase-js': { createClient: (_url, _key, config) => { options = config; return {} } },
       'node:crypto': require('node:crypto'), 'web-push': { sendNotification: async () => sent++ },
       './notifications': { validPushSubscription: () => true }, './server-errors': {},
-      '@/utils/supabase/server': { createClient: async () => client('verify', true) },
+      '@/utils/supabase/server': { createClient: async () => client('verify', operator, user, null, verifier) },
       './maintenance-server': guard(mode), './maintenance': settings,
     }, [], { Headers, process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'http://local', SUPABASE_SERVICE_ROLE_KEY: 'fixture' } }, fetch: async (_input, init) => { fetched++; header = init.headers.get('x-maintenance-operator'); return new Response('{}') } })
     server.notificationAdmin()
@@ -146,7 +194,7 @@ test('service-role writes receive only server-verified operator identity and loc
       assert.equal(fetched, 0); assert.equal(sent, 0)
     } else {
       await options.global.fetch('http://local', { headers: { 'x-maintenance-operator': 'forged' } })
-      assert.equal(header, 'operator')
+      assert.equal(header, user)
     }
   }
 })

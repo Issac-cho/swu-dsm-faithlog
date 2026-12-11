@@ -12,8 +12,10 @@ export async function maintenanceAccess(client: SupabaseClient, login = false) {
     if (!data || data.mode !== mode) return { allowed: false, operator: null }
     if (mode === 'off' || login) return { allowed: true, operator: null }
     const { data: auth, error: authError } = await client.auth.getUser()
-    const operator = !authError && auth.user && data.operator === true && data.user_id === auth.user.id ? auth.user.id : null
-    return { allowed: !!operator, operator }
+    const user = !authError && auth.user && data.user_id === auth.user.id ? auth.user : null
+    const operator = user && data.operator === true ? user.id : null
+    const verifier = user && (data.operator === true || data.verifier === true) ? user.id : null
+    return { allowed: !!verifier, operator, verifier }
   } catch { return { allowed: false, operator: null } }
 }
 

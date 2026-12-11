@@ -20,7 +20,7 @@ export function notificationAdmin() {
       const access = await assertMaintenanceAccess(await sessionClient({ authOnly: true }))
       const headers = new Headers(init?.headers)
       headers.delete('x-maintenance-operator')
-      if (access.operator) headers.set('x-maintenance-operator', access.operator)
+      if (access.verifier) headers.set('x-maintenance-operator', access.verifier)
       return fetch(input, { ...init, headers })
     },
   } })

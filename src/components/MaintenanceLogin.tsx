@@ -20,6 +20,6 @@ export default function MaintenanceLogin() {
     <label className="block space-y-2"><span>이메일</span><input className="w-full rounded-md border p-3" name="email" type="email" autoComplete="username" required /></label>
     <label className="block space-y-2"><span>비밀번호</span><input className="w-full rounded-md border p-3" name="password" type="password" autoComplete="current-password" required /></label>
     <p role="alert" className="text-sm text-destructive">{error}</p>
-    <button className="w-full rounded-md bg-primary p-3 text-primary-foreground disabled:opacity-50" disabled={pending}>{pending ? '확인 중…' : '운영자 로그인'}</button>
+    <button className="w-full rounded-md bg-primary p-3 text-primary-foreground disabled:opacity-50" disabled={pending}>{pending ? '확인 중…' : '검증 로그인'}</button>
   </form>
 }
