@@ -1,5 +1,7 @@
 # 서비스 점검 모드 운영 절차
 
+점검 이력 자동 기록과 사용 분석 제외는 `maintenance_analytics_setup.md`를 따른다. 실제 DB 모드 전환 시각을 기록하며, 안내용 시작·종료 예정 시각과는 별개다. 기존 점검 SQL 이후 `supabase/add_maintenance_analytics.sql` 적용이 필요하다.
+
 두 테스트 계정 자동 검증: `maintenance_test_setup.md`의 최초 설정 후 verify 단계에서 `npm run test:maintenance`를 실행한다. 실제 운영 실행 전 로컬 가짜 환경 검증과 운영 검증의 구별, 복원 절차를 확인한다.
 
 2026-12-12 배포 수정: locked에서 서버 클라이언트가 cookies() 전에 점검 오류를 던져 Next.js 빌드의 사전 렌더링이 실패하는 문제를 수정했다. 공통 서버 클라이언트에서 먼저 connection()으로 요청 시점 경계를 설정한다. locked 환경 프로덕션 빌드와 회귀 테스트 135개를 통과했다. 런타임 점검 차단은 유지하며, 빌드를 위해 점검 모드를 off로 바꿀 필요가 없다.

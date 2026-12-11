@@ -153,6 +153,8 @@ SQL 검사는 소급 입력, 수정·반복 저장, 기존 달란트 처리, 합
 
 ## 사용 분석 수집
 
+점검 구간 자동 기록·분석 제외는 기존 분석 및 점검 SQL 이후 `supabase/add_maintenance_analytics.sql`을 적용하고 앱을 배포합니다. 이번 2026-12-12 01:00~02:20(한국 시간) 구간도 함께 등록합니다. 운영 반영·검증·취소 절차는 [maintenance_analytics_setup.md](maintenance_analytics_setup.md)를 참고하세요. 원본 이벤트와 오류 진단 기록은 보존합니다.
+
 이벤트 저장은 일반 `INSERT`를 사용합니다. 충돌 대상을 지정한 `upsert`는 SELECT 정책도 검사하므로, 운영자만 분석 기록을 읽을 수 있는 현재 정책에서는 일반 회원의 이벤트 저장이 차단됩니다. 이 수정은 앱 재배포만 필요하며 추가 SQL은 없습니다. 기존에 저장되지 않은 이벤트는 복원할 수 없습니다.
 
 `node --test tests/analytics.test.cjs`로 API 입력 검증과 세션 사용자 식별을 검사합니다. 새 로컬 테스트 DB에서 `psql -v ON_ERROR_STOP=1 -f tests/analytics.sql`을 실행하면 기존 upsert 실패 재현, 일반 회원 두 명의 방문 집계, 분석 조회 제한 및 사용자 ID 위조 차단을 검사합니다. 운영 DB에서는 실행하지 않습니다.

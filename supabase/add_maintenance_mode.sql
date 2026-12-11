@@ -69,7 +69,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE t record;
 BEGIN
   FOR t IN SELECT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-    WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relname NOT IN ('maintenance_state','maintenance_test_accounts')
+    WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relname NOT IN ('maintenance_state','maintenance_test_accounts','maintenance_analytics_periods')
   LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS maintenance_write_guard ON public.%I',t.relname);
     EXECUTE format('CREATE TRIGGER maintenance_write_guard BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON public.%I FOR EACH STATEMENT EXECUTE FUNCTION public.guard_maintenance_write()',t.relname);

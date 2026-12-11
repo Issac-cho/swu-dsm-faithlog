@@ -52,7 +52,7 @@ test('operator details expose named diagnostics and accurately scope later job s
 })
 
 test('operator authorization is required before error/usage access, and error panel survives usage summary failure', async () => {
-  let operator = null, reads = 0
+  let operator = null, reads = 0, summary = null
   const Page = load('src/app/app/operator/analytics/page.tsx', {
     'react/jsx-runtime': require('react/jsx-runtime'), 'next/link': { default: 'a' },
     'next/navigation': { redirect: path => { throw new Error(`redirect:${path}`) } },
@@ -60,9 +60,9 @@ test('operator authorization is required before error/usage access, and error pa
     '@/lib/server-errors': { checkServerRead: (_operation, error) => { if (error) throw error } },
     '@/utils/supabase/server': { createClient: async () => ({
       from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: operator }) }) }) }),
-      rpc: async () => { reads++; return { data: null, error: { code: '42P01' } } },
+      rpc: async () => { reads++; return { data: summary, error: summary ? null : { code: '42P01' } } },
     }) },
-    '@/components/ui/card': {}, './ErrorLogPanel': { default: 'error-log-panel' }, './ErrorAlertPanel': { default: 'error-alert-panel' }, '@/lib/error-alerts': { errorAlertPath: () => '/app/operator/analytics' },
+    '@/components/ui/card': {}, './ErrorLogPanel': { default: 'error-log-panel' }, './ErrorAlertPanel': { default: 'error-alert-panel' }, './MaintenancePeriodPanel': { default: 'maintenance-period-panel' }, '@/lib/error-alerts': { errorAlertPath: () => '/app/operator/analytics' },
   }).default
   await assert.rejects(Page({ searchParams: Promise.resolve({}) }), /redirect:\/app\/dashboard/)
   assert.equal(reads, 0)
@@ -70,6 +70,10 @@ test('operator authorization is required before error/usage access, and error pa
   const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }))
   assert.match(html, /분석 데이터를 불러오지 못했습니다/)
   assert.match(html, /error-log-panel/)
+  summary = { visitors: 999, views: 999, failures: 0 }
+  const outdated = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }))
+  assert.match(outdated, /점검 분석 SQL 적용 여부/)
+  assert.doesNotMatch(outdated, /999/)
 })
 
 test('retention endpoint rejects forged credentials before querying and returns sanitized failure', async () => {
