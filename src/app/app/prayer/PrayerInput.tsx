@@ -68,6 +68,6 @@ export default function PrayerInput({ campaignId, date, initialMinutes, complete
       <span className="text-sm">분</span>
     </div>
     <p role="status" className="mt-1 text-xs text-muted-foreground">{pending ? '저장 중…' : saved ? '저장됨' : ''}</p>
-    {error && <div role="alert" className="text-sm text-destructive">{error}<Button variant="outline" disabled={pending} onClick={() => save(retryCompleted.current)}>기도 다시 저장</Button></div>}
+    {error && <div role="alert" className="text-sm text-destructive">{error}<Button data-community-write variant="outline" disabled={pending} onClick={() => save(retryCompleted.current)}>기도 다시 저장</Button></div>}
   </div>
 }

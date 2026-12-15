@@ -1,5 +1,7 @@
 'use server'
 
+import { closureAdmission } from '@/lib/community-closure-server'
+
 import { actionFailure, expectedActionError, isSignedOutError } from '@/lib/action-errors'
 
 import { createClient } from '@/utils/supabase/server'
@@ -13,11 +15,13 @@ export async function leaveCommunity() {
     if (!user) return expectedActionError('Unauthorized')
 
     // Fetch user's membership
-    const { data: membership, error: membershipError } = await supabase
+    const admission = await closureAdmission(supabase)
+    let membershipQuery = supabase
       .from('community_memberships')
       .select('id, role, community_id')
-      .eq('user_id', user.id)
-      .maybeSingle()
+      .eq('user_id', user.id).order('created_at', { ascending: false }).limit(1)
+    if (admission?.membershipId) membershipQuery = membershipQuery.eq('id', admission.membershipId)
+    const { data: membership, error: membershipError } = await membershipQuery.maybeSingle()
     if (membershipError) return actionFailure('leaveCommunity.preflight.community_memberships', membershipError)
 
     if (!membership) return expectedActionError('Not in a community')

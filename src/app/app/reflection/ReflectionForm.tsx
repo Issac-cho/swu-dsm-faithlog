@@ -46,7 +46,7 @@ export default function ReflectionForm({
         onChange={(e) => { setContent(e.target.value); setIsSaved(false) }}
         disabled={isPending}
       />
-      <Button 
+      <Button data-community-write
         onClick={handleSave} 
         disabled={isPending || content === initialContent}
         className="h-20 px-4 whitespace-nowrap"

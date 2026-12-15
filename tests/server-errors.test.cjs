@@ -82,6 +82,7 @@ test('community context redirects only for real absence, never for a failed memb
     'next/navigation': { redirect: path => { throw new Error(`redirect:${path}`) } },
     '@/utils/supabase/server': { createClient: async () => client },
     './auth-server': { readAuthUser: async () => ({ id: 'member' }) },
+    './community-closure-server': { closureAdmission: async () => null },
     './server-errors': errors, './community-modules': {},
   })
   await assert.rejects(context.getCommunityContext(), /redirect:\/app\/community\/join/)

@@ -40,7 +40,7 @@ export default function CustomItemForm({ communityId }: { communityId: string })
           onChange={e => { setName(e.target.value); setError(''); setSaved(false) }}
           aria-invalid={!!error} aria-describedby={error ? 'custom-item-error' : undefined}
           disabled={isPending} required />
-        <Button type="submit" disabled={isPending || !name.trim()}>{isPending ? '추가 중…' : '추가'}</Button>
+        <Button data-community-write type="submit" disabled={isPending || !name.trim()}>{isPending ? '추가 중…' : '추가'}</Button>
       </div>
       {error && <p id="custom-item-error" role="alert" className="text-sm text-destructive">{error}</p>}
       <p role="status" className="text-sm text-muted-foreground">{saved ? '항목을 추가했습니다.' : ''}</p>

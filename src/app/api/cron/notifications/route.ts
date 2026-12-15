@@ -37,6 +37,17 @@ async function scheduledNotifications(request: Request) {
       const { data: item, error } = digest ? await db.rpc('claim_operator_digest') : await db.rpc('claim_notification_type', { p_kind: kind })
       if (error) { actionFailure('cron.claim_notification_type', error); failed = true; break }
       if (!item) break
+      if (!digest) {
+        const allowed = await db.rpc('closure_delivery_allowed', { p_delivery: item.id })
+        // Backward-compatible staged installation only while the feature is off.
+        const absent = allowed.error && ['PGRST202','42883'].includes(allowed.error.code) && process.env.COMMUNITY_CLOSURE_ENABLED !== 'true'
+        if (!absent && (allowed.error || !allowed.data)) {
+          if (allowed.error) { actionFailure('cron.closure.delivery', allowed.error); failed = true; break }
+          const skipped = await db.rpc('skip_closed_notification', { p_delivery: item.id, p_token: item.token })
+          if (skipped.error) { failed = true; break }
+          continue
+        }
+      }
       let outcome = { result: 'accepted', code: '' }
       try {
         await sendPush({ endpoint: item.endpoint, keys: item.keys }, {

@@ -1,3 +1,4 @@
+import { closureAdmission } from '@/lib/community-closure-server'
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import CreateCommunityClient from './CreateCommunityClient'
@@ -16,7 +17,8 @@ export default async function CreateCommunityPage() {
     .limit(1)
     .single()
 
-  if (membership) redirect('/app/dashboard')
+  const admission = await closureAdmission(supabase)
+  if (membership && (!admission || admission.membershipId)) redirect('/app/dashboard')
 
   return <CreateCommunityClient />
 }

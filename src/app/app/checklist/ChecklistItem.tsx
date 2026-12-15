@@ -83,7 +83,7 @@ export default function ChecklistItemComponent({ item, record, date }: {
           {item.name}
         </label>
         {item.type === 'CUSTOM' && (
-          <Button variant="ghost" size="icon" onClick={handleDelete} disabled={isPending}
+          <Button data-community-write variant="ghost" size="icon" onClick={handleDelete} disabled={isPending}
             aria-label={`${item.name} 항목 삭제`} className="shrink-0 text-muted-foreground hover:text-destructive">
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -98,8 +98,8 @@ export default function ChecklistItemComponent({ item, record, date }: {
         </div>
       )}
       <p role="status" className="mt-1 text-xs text-muted-foreground">{isPending ? '저장 중…' : saved ? '저장됨' : ''}</p>
-      {checkError && <div role="alert" className="text-sm text-destructive">{checkError}<Button variant="outline" disabled={isPending} onClick={() => saveChecked(retryChecked)}>체크 다시 저장</Button></div>}
-      {memoError && <div role="alert" className="text-sm text-destructive">{memoError}<Button variant="outline" disabled={isPending} onClick={saveMemo}>메모 다시 저장</Button></div>}
+      {checkError && <div role="alert" className="text-sm text-destructive">{checkError}<Button data-community-write variant="outline" disabled={isPending} onClick={() => saveChecked(retryChecked)}>체크 다시 저장</Button></div>}
+      {memoError && <div role="alert" className="text-sm text-destructive">{memoError}<Button data-community-write variant="outline" disabled={isPending} onClick={saveMemo}>메모 다시 저장</Button></div>}
       {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
     </div>
   )

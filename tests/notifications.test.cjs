@@ -121,6 +121,7 @@ test('authorized cron uses claimed snapshots and records provider outcomes', asy
       pushConfigured: () => true,
       notificationAdmin: () => ({ rpc: async (name, args) => {
         if (name === 'claim_notification_type') return { data: items.shift() || null }
+        if (name === 'closure_delivery_allowed') return { data: true, error: null }
         if (name === 'finish_notification_delivery') finished.push(args)
         return { error: null }
       } }),

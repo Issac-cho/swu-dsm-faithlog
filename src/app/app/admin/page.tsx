@@ -1,3 +1,6 @@
+import { closureFrozen } from '@/lib/community-closure'
+import CommunityClosureControls from '@/components/CommunityClosureControls'
+import { closureStatus, closureEnabled, closureAdmission } from '@/lib/community-closure-server'
 import AdminNavigation from '@/app/app/admin/AdminNavigation'
 import { adminGroups, adminHref, type AdminQuery } from '@/lib/admin-navigation'
 import ThemeSettings from '@/app/app/admin/ThemeSettings'
@@ -35,13 +38,15 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   }
 
   // Verify admin access
-  const { data: myMembership } = await supabase
+  const admission = await closureAdmission(supabase)
+  let adminMembershipQuery = supabase
     .from('community_memberships')
     .select('community_id, role, community:communities(name)')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
     .limit(1)
-    .single()
+  if (admission?.membershipId) adminMembershipQuery = adminMembershipQuery.eq('id', admission.membershipId)
+  const { data: myMembership } = await adminMembershipQuery.single()
 
   if (!myMembership || !['admin', 'sub_admin'].includes(myMembership.role)) {
     return (
@@ -71,11 +76,12 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   const { data: notificationSchedule, error: notificationError } = await supabase.from('notification_schedules')
     .select('community_id,campaign_id,times,start_time,interval_hours,messages,enabled').eq('community_id', communityId).maybeSingle()
   checkServerRead('admin.notificationSchedule', notificationError)
-  const groups = adminGroups(modules, !!notificationSchedule)
+  const groups = adminGroups(modules, !!notificationSchedule, closureEnabled() && myMembership.role === 'admin')
   const group = groups.find(item => item.id === query.group)
   const task = group?.tasks.find(item => item.id === requestedTask)
   if ((query.group && !group) || (query.task && !task)) redirect(adminHref(base, group?.id))
   const currentTask = task?.id
+  const closure = closureEnabled() ? await closureStatus(supabase, communityId) : null
   const { data: notificationSummary, error: summaryError } = currentTask === 'notifications'
     ? await supabase.rpc('notification_summary', { p_community: communityId }) : { data: [], error: null }
   checkServerRead('admin.notificationSummary', summaryError)
@@ -126,6 +132,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   checkServerRead('admin.data', cellsError || membersError || policiesError || relationshipsError)
 
   return (
+    <fieldset className="min-w-0" disabled={closureFrozen(closure) && currentTask !== 'closure'}>
     <div className="admin-workspace min-w-0 w-full max-w-5xl mx-auto p-4 md:p-6 space-y-4">
       <div>
         <h1 className="text-2xl font-bold">관리자 페이지</h1>
@@ -151,6 +158,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
 
       {currentTask === 'dashboard' && <DashboardEditor key={JSON.stringify([communityId, modules, dashboardLayout])} communityId={communityId} modules={modules} initialLayout={dashboardLayout} />}
 
+      {currentTask === 'closure' && closure && <CommunityClosureControls community={communityId} status={closure} />}
       {currentTask === 'password' && <CommunitySettings key={communityId} communityId={communityId} initialPassword={joinPassword} />}
 
       <div className="min-w-0 space-y-4">
@@ -248,5 +256,6 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
         </div>}
       </div>
     </div>
+    </fieldset>
   )
 }

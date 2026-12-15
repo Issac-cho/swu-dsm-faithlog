@@ -2,6 +2,8 @@
 
 import { callAction } from '@/lib/client-action'
 
+import { closureTime } from '@/lib/community-closure'
+
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -13,8 +15,8 @@ import Link from 'next/link'
 export default function JoinCommunityClient() {
   const router = useRouter()
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<{ id: string, name: string }[]>([])
-  const [selectedCommunity, setSelectedCommunity] = useState<{ id: string, name: string } | null>(null)
+  const [results, setResults] = useState<{ id: string, name: string, closing?: boolean, due_at?: string | null }[]>([])
+  const [selectedCommunity, setSelectedCommunity] = useState<{ id: string, name: string, closing?: boolean, due_at?: string | null } | null>(null)
   const [password, setPassword] = useState('')
   const [isSearching, setIsSearching] = useState(false)
   const [isJoining, setIsJoining] = useState(false)
@@ -34,7 +36,7 @@ export default function JoinCommunityClient() {
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedCommunity || isJoining) return
+    if (!selectedCommunity || selectedCommunity.closing || isJoining) return
     setIsJoining(true)
     setError('')
     const res = await callAction('joinCommunityAction', () => joinCommunityAction(selectedCommunity.id, password))
@@ -67,9 +69,9 @@ export default function JoinCommunityClient() {
         <div className="grid gap-4 mt-6">
           {results.map((community) => (
             <Card key={community.id} className={selectedCommunity?.id === community.id ? 'border-primary' : ''}>
-              <CardHeader className="cursor-pointer" onClick={() => setSelectedCommunity(community)}>
+              <CardHeader className="cursor-pointer" onClick={() => { if (!community.closing) setSelectedCommunity(community) }}>
                 <CardTitle>{community.name}</CardTitle>
-                <CardDescription>이 공동체에 가입하려면 클릭하세요.</CardDescription>
+                <CardDescription>{community.closing ? `폐쇄 예정 · ${closureTime(community.due_at || null)} (한국 시간) · 가입할 수 없습니다` : '이 공동체에 가입하려면 클릭하세요.'}</CardDescription>
               </CardHeader>
               {selectedCommunity?.id === community.id && (
                 <CardContent>

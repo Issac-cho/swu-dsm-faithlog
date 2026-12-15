@@ -26,8 +26,8 @@ export const ADMIN_GROUPS = [
 
 export type AdminQuery = { group?: string | string[]; task?: string | string[] }
 
-export function adminGroups(modules: ModuleId[], storedNotification: boolean) {
-  return ADMIN_GROUPS.map(group => ({ ...group, tasks: group.tasks.filter(task => {
+export function adminGroups(modules: ModuleId[], storedNotification: boolean, canClose = false) {
+  return ADMIN_GROUPS.map(group => ({ ...group, tasks: [...group.tasks, ...(canClose && group.id === 'community' ? [{ id: 'closure', title: '공동체 폐쇄' }] : [])].filter(task => {
     if (task.id === 'notifications') return hasModule(modules, 'notifications') || storedNotification
     return !task.module || hasModule(modules, task.module)
   }) })).filter(group => group.tasks.length > 0)

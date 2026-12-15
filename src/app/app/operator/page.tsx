@@ -1,7 +1,9 @@
+import CommunityClosureJobs from '@/components/CommunityClosureJobs'
+import { closureEnabled } from '@/lib/community-closure-server'
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import Link from 'next/link'
 import { Users, LayoutGrid, ShieldAlert, Activity } from 'lucide-react'
 import { checkServerRead } from '@/lib/server-errors'
@@ -51,6 +53,11 @@ export default async function OperatorHomePage() {
   allMemberships?.forEach(m => {
     memberCounts[m.community_id] = (memberCounts[m.community_id] || 0) + 1
   })
+  if (closureEnabled()) {
+    const { data: jobs, error } = await supabase.rpc('community_closure_jobs')
+    checkServerRead('operator.closure.counts', error)
+    for (const job of jobs || []) memberCounts[job.community] = job.members
+  }
 
   return (
     <div className="p-4 md:p-6 space-y-8 max-w-5xl mx-auto">
@@ -105,6 +112,7 @@ export default async function OperatorHomePage() {
                   </span>
                 </CardTitle>
                 <CardDescription>
+                  <span className="mb-1 block break-all text-xs">공동체 ID: {community.id}</span>
                   가입 비밀번호: <strong className="text-foreground">{community.join_password || '없음'}</strong>
                 </CardDescription>
               </CardHeader>
@@ -123,6 +131,7 @@ export default async function OperatorHomePage() {
           )}
         </div>
       </div>
+      <CommunityClosureJobs db={supabase} />
     </div>
   )
 }

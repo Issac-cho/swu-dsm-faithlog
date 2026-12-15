@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 
 export type EngagementCommunity = {
-  id: string; name: string; checklistActive: boolean; availableItems: string[]; hasCell: boolean; rankActive: boolean;
+  id: string; name: string; closed?: boolean; checklistActive: boolean; availableItems: string[]; hasCell: boolean; rankActive: boolean;
   overtakenAvailable: boolean; leaderAvailable: boolean; overtakenEnabled: boolean; leaderEnabled: boolean;
   checklist: ChecklistAlarm | null
 }
@@ -30,7 +30,7 @@ function CommunityAlarms({ community: c }: { community: EngagementCommunity }) {
       setStatus(enabled ? '이후 발생하는 순위 알림을 받습니다.' : '선택한 순위 알림 수신을 껐습니다.')
     })
   }
-  return <Card><CardHeader><CardTitle>{c.name} · 개인 체크리스트·셀 경쟁 알림</CardTitle></CardHeader><CardContent className="space-y-5">
+  return <Card><CardHeader><CardTitle>{c.name} · 개인 체크리스트·셀 경쟁 알림</CardTitle></CardHeader><fieldset className="min-w-0" disabled={!!c.closed}><CardContent className="space-y-5">
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); startTransition(async () => {
       const result = await callAction('saveChecklistAlarm', () => saveChecklistAlarm(c.id, { start_time: start, interval_hours: interval, enabled_items: items }))
       setStatus(result.error || '저장했습니다. 미완료인 항목만 알림을 보내며 완료하면 당일 남은 알림을 멈춥니다.')
@@ -58,7 +58,7 @@ function CommunityAlarms({ community: c }: { community: EngagementCommunity }) {
       <p className="text-xs text-muted-foreground">변동이 생길 때마다 알림을 보냅니다. 빈도 제한은 없으며, 원하지 않으면 각 종류를 끌 수 있습니다. 여러 기기에서는 각각 받습니다.</p>
     </div>
     <p role="status" className="text-sm">{status}</p>
-  </CardContent></Card>
+  </CardContent></fieldset></Card>
 }
 export default function EngagementAlarmPreferences({ communities }: { communities: EngagementCommunity[] }) {
   return <div className="space-y-4">{communities.length === 0 ? <p className="text-sm text-muted-foreground">체크리스트·셀 경쟁 알림은 공동체에 가입한 뒤 설정할 수 있습니다.</p> : communities.map(c => <CommunityAlarms key={c.id} community={c} />)}</div>

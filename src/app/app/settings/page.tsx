@@ -1,3 +1,6 @@
+import Link from 'next/link'
+import { closureStatus, closureAdmission } from '@/lib/community-closure-server'
+import { closureFrozen } from '@/lib/community-closure'
 import OperatorPostBell from '@/components/OperatorPostBell'
 import { checkServerRead } from '@/lib/server-errors'
 import { getCommunityModules } from '@/lib/community-modules-server'
@@ -27,12 +30,16 @@ export default async function SettingsPage() {
     .single()
 
   // Fetch membership
-  const { data: membership } = await supabase
+  const admission = await closureAdmission(supabase)
+  let settingsMembershipQuery = supabase
     .from('community_memberships')
     .select('community_id, role, community:communities(name), cell:cells(name)')
     .eq('user_id', user.id)
-    .order('created_at', { ascending: false }).limit(1).maybeSingle()
+    .order('created_at', { ascending: false }).limit(1)
+  if (admission?.membershipId) settingsMembershipQuery = settingsMembershipQuery.eq('id', admission.membershipId)
+  const { data: membership } = await settingsMembershipQuery.maybeSingle()
 
+  const currentClosure = membership ? await closureStatus(supabase, membership.community_id) : null
   const modules = membership ? await getCommunityModules(supabase, membership.community_id) : []
   const { data: notificationPreference, error: notificationError } = membership
     ? await supabase.from('notification_preferences').select('enabled').eq('community_id', membership.community_id)
@@ -42,12 +49,13 @@ export default async function SettingsPage() {
   const { data: globalPreferences, error: globalError } = await supabase.from('notification_global_preferences').select('personal_enabled,operator_enabled').eq('user_id', user.id).maybeSingle()
   const { data: allMemberships, error: membershipsError } = await supabase.from('community_memberships').select('community_id,cell_id,community:communities(name)').eq('user_id', user.id)
   const ids = (allMemberships || []).map(m => m.community_id)
+  const closedIds = new Set((await Promise.all(ids.map(async id => ({ id, status: await closureStatus(supabase, id) })))).filter(x => closureFrozen(x.status)).map(x => x.id))
   const { data: communityPreferences, error: preferencesError } = await supabase.from('notification_preferences').select('community_id,enabled').eq('user_id', user.id).eq('kind', 'community_announcement')
   const { data: communityModules, error: modulesError } = ids.length ? await supabase.from('community_modules').select('community_id,enabled_modules').in('community_id', ids) : { data: [], error: null }
   checkServerRead('page.app.settings.globalError', globalError || membershipsError || preferencesError || modulesError)
   const announcementCommunities = (allMemberships || []).map(m => ({ id: m.community_id,
     name: ((Array.isArray(m.community) ? m.community[0] : m.community) as { name: string } | null)?.name || '공동체',
-    active: (communityModules || []).some(c => c.community_id === m.community_id && c.enabled_modules.includes('notifications')),
+    closed: closedIds.has(m.community_id), active: !closedIds.has(m.community_id) && (communityModules || []).some(c => c.community_id === m.community_id && c.enabled_modules.includes('notifications')),
     enabled: (communityPreferences || []).some(p => p.community_id === m.community_id && p.enabled),
   }))
 
@@ -63,8 +71,8 @@ export default async function SettingsPage() {
     const alarm = (checklistAlarms || []).find(c => c.community_id === m.community_id)
     return { id: m.community_id,
       name: ((Array.isArray(m.community) ? m.community[0] : m.community) as { name: string } | null)?.name || '공동체',
-      checklistActive: moduleIds.includes('checklist'), availableItems: (systemItems || []).filter(i => i.community_id === m.community_id).map(i => i.name),
-      hasCell: !!m.cell_id, rankActive: ['notifications', 'cell', 'talent', 'checklist'].every(id => moduleIds.includes(id)),
+      checklistActive: !closedIds.has(m.community_id) && moduleIds.includes('checklist'), availableItems: (systemItems || []).filter(i => i.community_id === m.community_id).map(i => i.name),
+      hasCell: !!m.cell_id, closed: closedIds.has(m.community_id), rankActive: !closedIds.has(m.community_id) && ['notifications', 'cell', 'talent', 'checklist'].every(id => moduleIds.includes(id)),
       overtakenAvailable: !!rank?.overtaken_enabled, leaderAvailable: !!rank?.leader_enabled,
       overtakenEnabled: !!prefs?.overtaken_enabled, leaderEnabled: !!prefs?.leader_enabled, checklist: (alarm || null) as ChecklistAlarm | null }
   })
@@ -95,7 +103,7 @@ export default async function SettingsPage() {
         </CardContent>
       </Card>
 
-      <NotificationPreferences community={membership?.community_id || null} active={hasModule(modules, 'notifications')} initial={notificationPreference?.enabled || false} />
+      <fieldset className="min-w-0" disabled={closureFrozen(currentClosure)}><NotificationPreferences community={membership?.community_id || null} active={hasModule(modules, 'notifications') && !closureFrozen(currentClosure)} initial={notificationPreference?.enabled || false} /></fieldset>
       <EngagementAlarmPreferences communities={engagementCommunities} />
       <ExtraNotificationPreferences communities={announcementCommunities} initialOperator={globalPreferences?.operator_enabled || false} />
 
@@ -137,6 +145,7 @@ export default async function SettingsPage() {
         </Card>
       )}
 
+      {closureFrozen(currentClosure) && <Link href="/app/community/closure" className="block underline">폐쇄 예약·탈퇴 관리</Link>}
       {membership && membership.role !== 'admin' && (
         <Card className="border-destructive/20 bg-destructive/5 mt-12">
           <CardHeader>

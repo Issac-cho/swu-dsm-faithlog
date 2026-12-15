@@ -15,6 +15,7 @@ export type ActionError = {
 
 // Only exact, application-owned messages may cross the server boundary.
 const domainMessages: Record<string, readonly string[]> = {
+  changeClosure: ['폐쇄 예정인 소속 공동체만 탈퇴할 수 있습니다.', '공동체 소속을 확인해주세요.', '공동체 관리자 또는 운영자 권한이 필요합니다.', '자동 삭제 작업이 준비되지 않았습니다.', '공동체 이름과 삭제 확인을 다시 확인해주세요.', '폐쇄 예정 시각이 지났거나 이미 삭제 중입니다.', '폐쇄 상태가 변경되었습니다. 다시 확인해주세요.', '운영자 권한이 필요합니다.'],
   submitInquiry: ['로그인이 필요합니다.', '제목과 본문을 확인해주세요.', '이미 사용 중인 요청입니다.', '잠시 후 다시 보내주세요. 문의는 1분 간격으로 보낼 수 있습니다.', '오늘 접수 한도에 도달했습니다. 내일 다시 보내주세요.'],
   savePost: ['운영자 권한이 필요합니다.', '제목과 본문을 확인해주세요.'],
   deleteDraft: ['운영자 권한이 필요합니다.', '초안만 삭제할 수 있습니다.'],
@@ -57,6 +58,7 @@ export function actionFailure(operation: string, error: unknown): ActionError {
   if (info.code === 'APP_MAINTENANCE' || (info.code === 'P0001' && info.message === '서비스 점검 중입니다. 잠시 후 다시 이용해주세요.')) {
     return { error: '서비스 점검 중입니다. 잠시 후 다시 이용해주세요.', code: 'temporary' }
   }
+  if (info.code === 'P0001' && info.message === '공동체 폐쇄 절차가 진행 중이므로 변경할 수 없습니다.') return { error: info.message, code: 'forbidden' }
   let result: ActionError
   if (['cron.send_push', 'device.test.send'].includes(operation) && [404, 410].includes(info.statusCode || 0)) {
     result = { error: '기기의 푸시 구독이 만료되었습니다. 다시 등록해주세요.', code: 'not_found' }

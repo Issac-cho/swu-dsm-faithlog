@@ -9,6 +9,11 @@ export async function searchCommunities(query: string) {
   try {
     if (!query || query.trim() === '') return { error: undefined, data: [] }
     const supabase = await createClient()
+    if (process.env.COMMUNITY_CLOSURE_ENABLED === 'true') {
+      const result = await supabase.rpc('search_communities_with_closure', { p_query: query })
+      if (result.error) return actionFailure('searchCommunities', result.error)
+      return { error: undefined, data: result.data as { id: string; name: string; closing: boolean; due_at: string | null }[] }
+    }
     const { data, error } = await supabase
       .from('communities')
       .select('id, name')

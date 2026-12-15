@@ -30,14 +30,14 @@ export default function ClaimBonusButton({ weekStart }: { weekStart: string }) {
 
   if (claimed) {
     return (
-      <Button variant="secondary" className="w-full mt-4 font-bold bg-green-100 text-green-700 hover:bg-green-100 cursor-default" disabled>
+      <Button data-community-write variant="secondary" className="w-full mt-4 font-bold bg-green-100 text-green-700 hover:bg-green-100 cursor-default" disabled>
         🎉 수령 완료!
       </Button>
     )
   }
 
   return (
-    <Button 
+    <Button data-community-write
       onClick={handleClaim} 
       disabled={isPending} 
       className="w-full mt-4 font-bold bg-gradient-to-r from-yellow-400 to-yellow-600 hover:from-yellow-500 hover:to-yellow-700 text-white animate-pulse shadow-lg"

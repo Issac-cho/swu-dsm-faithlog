@@ -1,3 +1,4 @@
+import { closureAdmission } from './community-closure-server'
 import 'server-only'
 
 import { cache } from 'react'
@@ -22,9 +23,13 @@ export const getCommunityContext = cache(async () => {
   const supabase = await createClient()
   const user = await readAuthUser(supabase)
   if (!user) redirect('/login')
-  const { data: membership, error } = await supabase.from('community_memberships')
+  const admission = await closureAdmission(supabase)
+  if (admission && !admission.membershipId && admission.blocked) redirect('/app/community/closure')
+  let membershipQuery = supabase.from('community_memberships')
     .select('id, community_id, role, cell_id').eq('user_id', user.id)
-    .order('created_at', { ascending: false }).limit(1).maybeSingle()
+    .order('created_at', { ascending: false }).limit(1)
+  if (admission?.membershipId) membershipQuery = membershipQuery.eq('id', admission.membershipId)
+  const { data: membership, error } = await membershipQuery.maybeSingle()
   checkServerRead('community.membership.read', error)
   if (!membership) redirect('/app/community/join')
   const modules = await getCommunityModules(supabase, membership.community_id)

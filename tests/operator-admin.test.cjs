@@ -13,6 +13,9 @@ function load(file, imports) {
     if (name === 'react/jsx-runtime') return require(name)
     if (Object.hasOwn(imports, name)) return imports[name]
     if (name === '@/lib/server-errors') return serverErrors
+    if (name === '@/lib/community-closure') return { closureFrozen: () => false }
+    if (name === '@/lib/community-closure-server' || name === './community-closure-server') return { closureEnabled: () => false, closureStatus: async () => null, closureAdmission: async () => null }
+    if (name === '@/components/CommunityClosureControls') return { default: () => null }
     throw new Error(`Unexpected import: ${name}`)
   } }
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), {

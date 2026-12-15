@@ -1,3 +1,5 @@
+import CommunityClosureBoundary from '@/components/CommunityClosureBoundary'
+import { closureAdmission, closureStatus } from '@/lib/community-closure-server'
 import PostUnreadProvider from '@/components/PostUnreadProvider'
 import MaintenanceWatcher from '@/components/MaintenanceWatcher'
 import { maintenanceConfig } from '@/lib/maintenance'
@@ -41,15 +43,18 @@ export default async function AppLayout({
   const verifying = maintenanceConfig().mode === 'verify'
 
   // Fetch membership
-  const { data: membership, error: membershipError } = await supabase
+  const admission = await closureAdmission(supabase)
+  let membershipQuery = supabase
     .from('community_memberships')
     .select('*, community:communities(name), cell:cells(name)')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
     .limit(1)
-    .maybeSingle()
+  if (admission?.membershipId) membershipQuery = membershipQuery.eq('id', admission.membershipId)
+  const { data: membership, error: membershipError } = await membershipQuery.maybeSingle()
 
   checkServerRead('community.layout-membership.read', membershipError)
+  const closure = membership ? await closureStatus(supabase, membership.community_id) : null
   const modules = membership ? await getCommunityModules(supabase, membership.community_id) : []
 
   const theme = membership ? await getCommunityTheme(supabase, membership.community_id) : { theme: 'pink' as const }
@@ -99,7 +104,7 @@ export default async function AppLayout({
       </header>
       <AnalyticsTracker userId={user.id} />
       <main className="flex-1 w-full max-w-5xl mx-auto">
-        {children}
+        <CommunityClosureBoundary community={membership?.community_id || null} status={closure} blocked={!!admission?.blocked && !admission.membershipId}>{children}</CommunityClosureBoundary>
       </main>
     </div>
     </PostUnreadProvider>

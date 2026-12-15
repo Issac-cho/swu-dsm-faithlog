@@ -8,6 +8,8 @@ const { actionErrors, clientAction } = require('./helpers/action-errors.cjs')
 function load(file, imports = {}, globals = {}) {
   const context = { exports: {}, Intl, URL, Response, require(name) {
     if (name === '@/lib/action-errors' || name === './action-errors') return actionErrors
+    if (name === '@/lib/community-closure-server') return { closureStatus: async () => null }
+    if (name === '@/lib/community-closure') return { closureFrozen: () => false }
     if (name === '@/lib/client-action') return clientAction
     if (name === '@/lib/job-diagnostics') return { observeJob: (_operation, run) => run() }
     if (name === 'react/jsx-runtime') return require(name)
@@ -89,6 +91,7 @@ test('cron reserves independent work lanes and links new kinds to protected deta
             event: ['checklist_reminder', 'cell_competition'].includes(args.p_kind) ? id : null,
             campaign: id, expires_at: new Date(Date.now() + 60000).toISOString() } }
         }
+        if (name === 'closure_delivery_allowed') return { data: true, error: null }
         if (name === 'finish_notification_delivery') finish.push(args)
         return { error: null }
       } }), sendPush: async (_, payload) => payloads.push(payload),

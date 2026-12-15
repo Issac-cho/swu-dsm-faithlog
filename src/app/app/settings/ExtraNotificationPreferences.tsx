@@ -8,7 +8,7 @@ import { setExtraNotificationPreference } from '../notifications/item-actions'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 
 export default function ExtraNotificationPreferences({ communities, initialOperator }: {
-  communities: { id: string; name: string; active: boolean; enabled: boolean }[]; initialOperator: boolean
+  communities: { id: string; name: string; closed?: boolean; active: boolean; enabled: boolean }[]; initialOperator: boolean
 }) {
   const [operator, setOperator] = useState(initialOperator)
   const [communitySettings, setCommunitySettings] = useState(() => Object.fromEntries(communities.map(c => [c.id, c.enabled])))
@@ -27,7 +27,7 @@ export default function ExtraNotificationPreferences({ communities, initialOpera
   }
   return <Card><CardHeader><CardTitle>공지·운영자 알림 수신</CardTitle></CardHeader><CardContent className="space-y-4">
     <p className="text-sm text-muted-foreground">새 종류는 직접 켜야 받습니다. 위의 현재 기기 등록과 휴대폰 알림 허용도 필요합니다.</p>
-    {communities.map(c => <div key={c.id}><label className="flex items-center gap-2"><input type="checkbox" checked={communitySettings[c.id] || false} disabled={pending || (!c.active && !communitySettings[c.id])}
+    {communities.map(c => <div key={c.id}><label className="flex items-center gap-2"><input type="checkbox" checked={communitySettings[c.id] || false} disabled={pending || !!c.closed || (!c.active && !communitySettings[c.id])}
       onChange={e => save('community_announcement', c.id, e.target.checked)} />{c.name} 공지 받기</label>{!c.active && <p className="mt-1 text-xs text-muted-foreground">공동체에서 알림을 중지했습니다. 기존 수신 설정은 보관됩니다.</p>}</div>)}
     <label className="flex items-center gap-2"><input type="checkbox" checked={operator} disabled={pending} onChange={e => save('operator_announcement', null, e.target.checked)} />서비스 운영자 알림 받기</label>
     <p className="text-xs text-muted-foreground">운영자 알림은 공동체 모듈이나 기도 완료 여부와 무관합니다. 꺼진 동안 지난 알림은 다시 보내지 않습니다.</p>
