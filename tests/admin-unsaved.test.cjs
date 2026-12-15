@@ -10,7 +10,7 @@ test('dirty forms guard navigation once, keep failed changes, and clear only aft
   window.navigation = navigation
   let confirms = 0, allow = false, cleanup, baseline, effect, markSaved
   window.confirm = () => { confirms++; return allow }
-  const context = { exports: {}, window, document, require: () => ({
+  const context = { exports: {}, window, document, require: name => name === '@/lib/page-recovery' ? { isConfirmedReload: () => false } : ({
     useState(initial) { baseline ??= initial; return [baseline, value => { baseline = value }] },
     useEffect(callback) { effect = callback },
   }) }

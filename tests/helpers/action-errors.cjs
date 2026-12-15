@@ -16,6 +16,7 @@ function load(file, imports = {}, logs = [], globals = {}) {
       if (name === 'next/server') return { after() {}, connection: async () => {} }
       if (name === './error-store' || name === '@/lib/error-store') return { persistErrorRecord: async () => true }
       if (name === './client-errors') return clientErrors
+      if (name === './page-recovery' || name === '@/lib/page-recovery') return pageRecovery
       if (name === '@/lib/job-diagnostics') return { observeJob: (_operation, run) => run() }
       throw new Error(`Unexpected import: ${name}`)
     }, ...globals }
@@ -26,6 +27,7 @@ function load(file, imports = {}, logs = [], globals = {}) {
 }
 const errorRecord = load('src/lib/error-record.ts')
 const clientErrors = load('src/lib/client-errors.ts')
+const pageRecovery = load('src/lib/page-recovery.ts')
 function actionErrorsWithLogs(logs = []) {
   return load('src/lib/action-errors.ts', {
     './server-errors': load('src/lib/server-errors.ts', {}, logs),

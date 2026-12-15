@@ -66,6 +66,8 @@ export function actionFailure(operation: string, error: unknown): ActionError {
     result = { error: '이메일 또는 비밀번호를 확인해주세요.', code: 'authentication' }
   } else if (operation === 'login' && info.code === 'email_not_confirmed') {
     result = expectedActionError('이메일 인증을 완료한 후 로그인해주세요.')
+  } else if (operation === 'signup' && ['user_already_exists', 'email_exists', 'phone_exists'].includes(info.code || '')) {
+    result = { error: '이미 가입된 정보입니다. 기존 계정으로 로그인해주세요.', code: 'conflict' }
   } else if (operation === 'signup' && ['weak_password', 'email_address_invalid'].includes(info.code || '')) {
     result = expectedActionError('이메일 형식과 비밀번호 조건을 확인해주세요.')
   } else if (info.code === '23505') {

@@ -13,6 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 import PwaRegistry from "@/components/PwaRegistry";
+import ActionRecovery from '@/components/ActionRecovery';
 
 import { Viewport } from 'next'
 
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <PwaRegistry />
+        <ActionRecovery />
         {children}
       </body>
     </html>

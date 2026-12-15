@@ -13,13 +13,16 @@ import Link from 'next/link'
 export default function SignupPage() {
   const [error, setError] = useState<string | null>(null)
   const [isPending, setIsPending] = useState(false)
+  const [duplicate, setDuplicate] = useState(false)
 
   async function handleSubmit(formData: FormData) {
     setIsPending(true)
     setError(null)
+    setDuplicate(false)
     const result = await callAction('signup', () => signup(formData))
     if (result?.error) {
       setError(result.error)
+      setDuplicate(result.code === 'conflict')
       setIsPending(false)
     }
   }
@@ -45,7 +48,10 @@ export default function SignupPage() {
               <Label htmlFor="password">비밀번호 (6자 이상)</Label>
               <Input id="password" name="password" type="password" required minLength={6} />
             </div>
-            {error && <p className="text-sm text-destructive font-medium">{error}</p>}
+            {error && <div role="alert" className="space-y-2 text-sm">
+              <p className="text-destructive font-medium">{error}</p>
+              {duplicate && <Link href="/login" className="inline-flex min-h-11 items-center text-primary underline">로그인하기</Link>}
+            </div>}
           </CardContent>
           <CardFooter className="flex flex-col space-y-4">
             <Button className="w-full" type="submit" disabled={isPending}>

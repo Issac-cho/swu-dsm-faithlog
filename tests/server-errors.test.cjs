@@ -15,7 +15,8 @@ function load(file, imports = {}, logs = []) {
     if (name === './error-record') return errorRecord
     if (name === 'next/server') return { after() {} }
     if (name === './error-store' || name === '@/lib/error-store') return { persistErrorRecord: async () => true }
-    if (name === '@/lib/client-errors') return { reportClientError() {} }
+    if (name === '@/lib/client-errors') return require('./helpers/action-errors.cjs').load('src/lib/client-errors.ts')
+    if (name === '@/lib/page-recovery') return require('./helpers/action-errors.cjs').load('src/lib/page-recovery.ts')
     if (name === 'react') return require(name)
     throw new Error(`Unexpected import: ${name}`)
   } }

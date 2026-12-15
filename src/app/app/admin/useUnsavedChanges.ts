@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { isConfirmedReload } from '@/lib/page-recovery'
 
 const dirtyForms = new Set<symbol>()
 const message = '저장하지 않은 변경사항이 있습니다. 저장하지 않고 이동할까요?'
@@ -14,7 +15,7 @@ function navigationTarget() {
 }
 
 function beforeUnload(event: BeforeUnloadEvent) {
-  if (!dirtyForms.size) return
+  if (!dirtyForms.size || isConfirmedReload()) return
   event.preventDefault()
   event.returnValue = ''
 }
