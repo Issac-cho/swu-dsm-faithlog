@@ -17,6 +17,8 @@ export async function updateSession(request: NextRequest) {
   }
   // Cron routes keep their own authorization and return an explicit skip before any job work.
   if (path.startsWith('/api/cron/')) return supabaseResponse
+  // This read-only endpoint has its own bearer authentication; never refresh a user session here.
+  if (path === '/api/operator/error-logs') return supabaseResponse
 
   const denied = () => path.startsWith('/api/')
     ? NextResponse.json({ error: maintenanceMessage, code: 'APP_MAINTENANCE' }, { status: 503, headers: maintenanceHeaders })

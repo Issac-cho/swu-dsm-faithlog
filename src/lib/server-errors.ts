@@ -48,7 +48,7 @@ export function failureKind(error: unknown): FailureKind {
 
 // Free-form DB messages/details can contain prayer text, memo contents or credentials.
 // Retain only known technical templates; unknown text never enters our structured log.
-function safeDiagnostic(value: unknown) {
+export function safeDiagnostic(value: unknown) {
   if (typeof value !== 'string') return undefined
   if (['JWT expired', 'JWT issued at future', 'JWT not yet valid'].includes(value)) return value
   const text = value.replace(/https?:\/\/\S+/g, '[url]').replace(/"[^"\n]*"|'[^'\n]*'|\([^\n]*\)/g, '[redacted]')
