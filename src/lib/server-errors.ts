@@ -1,10 +1,11 @@
 import 'server-only'
 import { after } from 'next/server'
-import { ERROR_CATEGORIES, errorSeverity, safeErrorRoute, validReference, type ErrorCategory, type ErrorRecord, type ErrorSource } from './error-record'
+import { ERROR_CATEGORIES, errorSeverity, safeErrorRoute, validReference, type ErrorCategory, type ErrorRecord, type ErrorSource, type ActionFailureContext } from './error-record'
 import { persistErrorRecord } from './error-store'
+import { serverDeploymentId } from './error-telemetry'
 
 type FailureKind = 'temporary' | 'configuration' | 'unexpected'
-type Diagnostic = { code?: unknown; status?: unknown; statusCode?: unknown; message?: unknown; details?: unknown; hint?: unknown; stack?: unknown; cause?: unknown; digest?: unknown }
+type Diagnostic = { name?: unknown; code?: unknown; status?: unknown; statusCode?: unknown; message?: unknown; details?: unknown; hint?: unknown; stack?: unknown; cause?: unknown; digest?: unknown }
 
 function diagnostic(error: unknown): Diagnostic {
   return typeof error === 'object' && error !== null ? error : {}
@@ -55,13 +56,14 @@ function safeDiagnostic(value: unknown) {
   return '[omitted: free-form diagnostic]'
 }
 
-export function buildServerFailure(operation: string, error: unknown, reference?: string, route?: string, publicOutcome?: { code: string; message: string }) {
+export function buildServerFailure(operation: string, error: unknown, reference?: string, route?: string, publicOutcome?: { code: string; message: string }, context?: ActionFailureContext) {
   const info = diagnostic(error)
   const preservedKind = reference?.match(/^FL-(temporary|configuration|unexpected)-/)?.[1] as FailureKind | undefined
   const kind = preservedKind || failureKind(error)
   const id = validReference(reference) ? reference : `FL-${kind}-${crypto.randomUUID()}`
   const code = typeof info.code === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(info.code) ? info.code : undefined
   const category = ERROR_CATEGORIES.includes(publicOutcome?.code as ErrorCategory) ? publicOutcome!.code as ErrorCategory : kind
+  const errorName = ['AuthSessionMissingError', 'AuthApiError', 'AuthRetryableFetchError', 'AuthUnknownError', 'AuthInvalidTokenResponseError', 'AuthInvalidJwtError', 'Error', 'TypeError', 'AbortError', 'TimeoutError'].includes(String(info.name)) ? String(info.name) : undefined
   const source: ErrorSource = operation.startsWith('cron.') || operation.startsWith('operatorDigest.') ? 'job' : operation.startsWith('device.') || operation === 'request.route' ? 'api'
     : operation.startsWith('middleware.') || operation === 'request.proxy' ? 'middleware'
     : publicOutcome || operation === 'request.action' ? 'action' : 'server'
@@ -70,19 +72,29 @@ export function buildServerFailure(operation: string, error: unknown, reference?
     digest: reference && !validReference(reference) && /^\d{1,20}$/.test(reference) ? reference : undefined,
     source, category, severity: errorSeverity(category),
     operation, route: route ? safeErrorRoute(route) : undefined, code,
+    serverDeploymentId: serverDeploymentId(),
     status: typeof info.status === 'number' ? info.status : typeof info.statusCode === 'number' ? info.statusCode : undefined,
     publicMessage: publicOutcome?.message,
     message: safeDiagnostic(info.message), details: safeDiagnostic(info.details), hint: safeDiagnostic(info.hint),
     cause: info.cause ? safeDiagnostic(diagnostic(info.cause).message) : undefined,
     connectionCodes: connectionDiagnostics(error),
+    errorName,
+    context: context ? {
+      ...context,
+      mutationAttempted: context.mutationOutcome !== 'not_started',
+      errorSource: context.stage === 'auth.getUser' ? 'supabase.auth' : ['authorization', 'db.read', 'db.mutation'].includes(context.stage) ? 'supabase.db' : 'application',
+      statusOrigin: errorName === 'AuthSessionMissingError' ? 'sdk' : errorName === 'AuthApiError' ? 'upstream' : 'unknown',
+      requiresReauthentication: category === 'authentication',
+      retryPolicy: category === 'authentication' ? 'reauthenticate' : context.mutationOutcome !== 'not_started' ? 'check_state' : 'manual',
+    } : undefined,
     // Keep source locations, excluding the exception message and arbitrary stack text.
     stack: typeof info.stack === 'string' ? info.stack.split('\n').filter(line => /^\s+at /.test(line)).slice(0, 12).map(line => line.replace(/https?:\/\/[^\s)]+/g, '[url]').slice(0, 500)) : undefined,
   }
   return record
 }
 
-export function logServerFailure(operation: string, error: unknown, reference?: string, route?: string, publicOutcome?: { code: string; message: string }) {
-  const record = buildServerFailure(operation, error, reference, route, publicOutcome)
+export function logServerFailure(operation: string, error: unknown, reference?: string, route?: string, publicOutcome?: { code: string; message: string }, context?: ActionFailureContext) {
+  const record = buildServerFailure(operation, error, reference, route, publicOutcome, context)
   console.error(JSON.stringify(record))
   try {
     after(() => persistErrorRecord(record).then(() => {}))

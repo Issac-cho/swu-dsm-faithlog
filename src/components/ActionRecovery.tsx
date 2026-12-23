@@ -11,7 +11,7 @@ export default function ActionRecovery() {
     <p className="mt-2">{recovery.type === 'asset_load' ? assetMessage : deploymentMessage}</p>
     <p className="mt-2">{inputLossMessage} 새로고침해도 이전 요청을 자동으로 다시 실행하지 않습니다.</p>
     <div className="mt-3 flex flex-wrap gap-3">
-      <button type="button" className="min-h-11 rounded-md border px-4" onClick={reloadPage}>새로고침</button>
+      <button type="button" className="min-h-11 rounded-md border px-4" onClick={() => reloadPage(recovery.reference)}>새로고침</button>
       <button type="button" className="min-h-11 rounded-md border px-4" onClick={dismissRecovery}>닫기</button>
     </div>
     <p className="mt-2 break-all text-xs text-muted-foreground">문의 번호: {recovery.reference}</p>

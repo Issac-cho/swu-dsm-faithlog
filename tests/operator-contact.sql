@@ -48,6 +48,14 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 SELECT public.save_operator_post('40000000-0000-4000-8000-000000000001','update','update','body','draft');
 SELECT public.save_operator_post('40000000-0000-4000-8000-000000000002','notice','notice','body','published');
+SELECT public.save_operator_post('40000000-0000-4000-8000-000000000001','update','edited','body','draft');
+SELECT public.contact_assert((SELECT count(*) FROM public.operator_posts WHERE id='40000000-0000-4000-8000-000000000001')=1,'same post request id updates instead of duplicating');
+SELECT public.delete_operator_draft('40000000-0000-4000-8000-000000000001');
+DO $$ BEGIN
+ BEGIN PERFORM public.delete_operator_draft('40000000-0000-4000-8000-000000000001'); RAISE EXCEPTION 'repeated delete unexpectedly succeeded';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'초안만 삭제할 수 있습니다.' THEN RAISE; END IF; END;
+END $$;
+SELECT public.save_operator_post('40000000-0000-4000-8000-000000000001','update','update','body','draft');
 SELECT public.set_operator_contact_preference(true);
 SELECT public.contact_assert((SELECT count(*) FROM public.operator_inquiries)=2,'operator reads all');
 SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);

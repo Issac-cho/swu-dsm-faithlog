@@ -9,14 +9,15 @@ const fixture = { reference: id, occurred_at: new Date().toISOString(), sources:
   publicMessage: '안내 문구', message: 'fetch failed',
 } }
 
-function setup(result = { data: [fixture], error: null }) {
+function setup(result = { data: [fixture], error: null }, observed = { data: [], error: null }) {
   const calls = []
-  const query = new Proxy({}, { get: (_, key) => key === 'then' ? (resolve, reject) => Promise.resolve(result).then(resolve, reject)
+  let observationQuery = false
+  const query = new Proxy({}, { get: (_, key) => key === 'then' ? (resolve, reject) => Promise.resolve(observationQuery ? observed : result).then(resolve, reject)
     : (...args) => { calls.push([key, ...args]); return query } })
   const Panel = load('src/app/app/operator/analytics/ErrorLogPanel.tsx', {
     'react/jsx-runtime': require('react/jsx-runtime'), 'date-fns-tz': require('date-fns-tz'), 'next/link': { default: 'a' },
   }).default
-  return { calls, render: async filters => renderToStaticMarkup(await Panel({ db: { from: table => { calls.push(['from', table]); return query } }, days: 90, filters })) }
+  return { calls, render: async filters => renderToStaticMarkup(await Panel({ db: { from: table => { observationQuery = table === 'app_error_observations'; calls.push(['from', table]); return query } }, days: 90, filters })) }
 }
 
 test('error log query supports safe reference/category/layer filters and bounded pagination', async () => {
@@ -49,6 +50,29 @@ test('operator details expose named diagnostics and accurately scope later job s
   assert.match(html, /ETIMEDOUT/)
   assert.match(html, /준비 단계 성공 확인/)
   assert.match(html, /실제 수신을 뜻하지 않습니다/)
+})
+
+test('operator diagnostics distinguish SDK status and auth failure before any DB mutation', async () => {
+  const ui = setup({ data: [{ ...fixture, record: { ...fixture.record, status: 400, errorName: 'AuthSessionMissingError', context: { intent: 'read', stage: 'auth.getUser', mutationOutcome: 'not_started', statusOrigin: 'sdk' } } }], error: null })
+  const html = await ui.render({})
+  assert.match(html, /조회.*auth.getUser.*DB 변경 시작 전/)
+  assert.match(html, /AuthSessionMissingError/)
+  assert.match(html, /HTTP 응답 상태와 다를 수/)
+})
+
+test('browser observations and recovery appear separately, and missing migration preserves the base incident list', async () => {
+  const ui = setup(undefined, { data: [
+    { reference: id, kind: 'error', observed_at: new Date().toISOString(), data: { pageId: 'page-id', clientDeploymentId: 'dpl_old123', collectorDeploymentId: 'dpl_new456', request: { kind: 'route_data', httpStatus: null } } },
+    { reference: id, kind: 'recovery', observed_at: new Date().toISOString(), data: { method: 'retry', outcome: 'page_rendered', attemptId: 'attempt-id' } },
+  ], error: null })
+  const html = await ui.render({})
+  assert.match(html, /dpl_old123/)
+  assert.match(html, /route_data/)
+  assert.match(html, /정상 페이지 분기 표시 관측/)
+  assert.match(html, /원래 저장·삭제의 성공을 증명하지/)
+  const missing = await setup(undefined, { data: null, error: { code: '42P01' } }).render({})
+  assert.match(missing, /브라우저 상세 관측을 불러오지 못했습니다/)
+  assert.match(missing, /안내 문구/)
 })
 
 test('operator authorization is required before error/usage access, and error panel survives usage summary failure', async () => {

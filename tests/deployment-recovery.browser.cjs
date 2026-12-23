@@ -29,6 +29,7 @@ async function main() {
           setError(result.error)
         }
         if(location.pathname==='/asset') return <ErrorRecovery error={Object.assign(new Error('private-url'),{name:'ChunkLoadError'})} retry={()=>{window.retries=(window.retries||0)+1}} />
+        if(location.pathname==='/network') return <ErrorRecovery error={new TypeError('Failed to fetch')} retry={()=>{window.retries=(window.retries||0)+1}} />
         return <><label>다짐<textarea value={text} onChange={e=>setText(e.target.value)} /></label><button onClick={save}>저장</button><p>{error}</p><ActionRecovery /></>
       }
       createRoot(document.getElementById('root')).render(<App />)
@@ -72,7 +73,13 @@ async function main() {
     expect(await page.evaluate(() => window.retries || 0)).toBe(0)
     await expect(page.getByRole('button', { name: '새로고침', exact: true })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    console.log('PASS browser: input retained, cancel retained, confirmed reload once, no action replay, asset full reload, 320px boundary')
+    await page.goto(`${base}/network`)
+    await expect(page.getByRole('alert')).toContainText('연결 상태')
+    expect(await page.evaluate(() => window.retries || 0)).toBe(0)
+    await page.getByRole('button', { name: '연결 확인 후 다시 불러오기', exact: true }).click()
+    expect(await page.evaluate(() => window.retries)).toBe(1)
+    await expect(page).toHaveURL(`${base}/network`)
+    console.log('PASS browser: input retained, cancel retained, confirmed reload once, no action replay, asset full reload, 320px boundary, manual network retry only')
   } finally {
     await browser?.close()
     if (server) await new Promise(resolve => server.close(resolve))

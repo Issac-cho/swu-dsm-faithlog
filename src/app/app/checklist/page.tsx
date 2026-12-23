@@ -1,3 +1,4 @@
+import RecoveryPageMarker from '@/components/RecoveryPageMarker'
 import { checkServerRead } from '@/lib/server-errors'
 import PrayerInput from '../prayer/PrayerInput'
 import { validDate } from '@/lib/prayer'
@@ -107,6 +108,7 @@ export default async function ChecklistPage({
 
   return (
     <div className="p-4 md:p-6 max-w-2xl mx-auto space-y-6">
+      <RecoveryPageMarker />
       <div>
         <h1 className="text-2xl font-bold">체크리스트</h1>
         <p className="text-muted-foreground">

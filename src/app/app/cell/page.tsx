@@ -1,3 +1,4 @@
+import RecoveryPageMarker from '@/components/RecoveryPageMarker'
 import { requireCommunityModule } from '@/lib/community-modules-server'
 import { hasModule } from '@/lib/community-modules'
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -46,6 +47,7 @@ export default async function CellPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-8 max-w-3xl mx-auto">
+      <RecoveryPageMarker />
       <div className="flex justify-between items-end">
         <div>
           <h1 className="text-2xl font-bold">우리 셀</h1>

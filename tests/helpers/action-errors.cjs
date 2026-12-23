@@ -13,11 +13,14 @@ function load(file, imports = {}, logs = [], globals = {}) {
       if (name === '@/lib/maintenance-job') return require('./maintenance.cjs').job
       if (name === 'next/headers') return { cookies: async () => ({ getAll: () => [], delete() {} }) }
       if (name === './error-record' || name === '@/lib/error-record') return errorRecord
+      if (name === './error-telemetry' || name === '@/lib/error-telemetry') return errorTelemetry
+      if (name === './browser-diagnostics' || name === '@/lib/browser-diagnostics') return browserDiagnostics
       if (name === 'next/server') return { after() {}, connection: async () => {} }
       if (name === './error-store' || name === '@/lib/error-store') return { persistErrorRecord: async () => true }
       if (name === './client-errors') return clientErrors
       if (name === './page-recovery' || name === '@/lib/page-recovery') return pageRecovery
       if (name === '@/lib/job-diagnostics') return { observeJob: (_operation, run) => run() }
+      if (name === '@/components/RecoveryPageMarker') return { default: () => null }
       throw new Error(`Unexpected import: ${name}`)
     }, ...globals }
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
@@ -25,7 +28,9 @@ function load(file, imports = {}, logs = [], globals = {}) {
   }).outputText, scope)
   return scope.exports
 }
+const errorTelemetry = load('src/lib/error-telemetry.ts')
 const errorRecord = load('src/lib/error-record.ts')
+const browserDiagnostics = load('src/lib/browser-diagnostics.ts')
 const clientErrors = load('src/lib/client-errors.ts')
 const pageRecovery = load('src/lib/page-recovery.ts')
 function actionErrorsWithLogs(logs = []) {

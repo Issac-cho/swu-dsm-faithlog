@@ -1,7 +1,7 @@
 import 'server-only'
 import { unstable_rethrow } from 'next/navigation'
 import { failureKind, logServerFailure } from './server-errors'
-import type { ErrorCategory } from './error-record'
+import type { ErrorCategory, ActionFailureContext } from './error-record'
 
 export type ActionError = {
   error: string
@@ -52,15 +52,17 @@ export function isSignedOutError(error: { name?: string; code?: string }) {
   return error.name === 'AuthSessionMissingError' || ['session_not_found', 'refresh_token_not_found', 'refresh_token_already_used', 'bad_jwt', 'session_expired', 'user_not_found'].includes(error.code || '')
 }
 
-export function actionFailure(operation: string, error: unknown): ActionError {
+export function actionFailure(operation: string, error: unknown, context?: ActionFailureContext): ActionError {
   unstable_rethrow(error)
-  const info = typeof error === 'object' && error !== null ? error as { code?: string; message?: string; digest?: string; statusCode?: number } : {}
+  const info = typeof error === 'object' && error !== null ? error as { name?: string; code?: string; message?: string; digest?: string; statusCode?: number } : {}
   if (info.code === 'APP_MAINTENANCE' || (info.code === 'P0001' && info.message === '서비스 점검 중입니다. 잠시 후 다시 이용해주세요.')) {
     return { error: '서비스 점검 중입니다. 잠시 후 다시 이용해주세요.', code: 'temporary' }
   }
   if (info.code === 'P0001' && info.message === '공동체 폐쇄 절차가 진행 중이므로 변경할 수 없습니다.') return { error: info.message, code: 'forbidden' }
   let result: ActionError
-  if (['cron.send_push', 'device.test.send'].includes(operation) && [404, 410].includes(info.statusCode || 0)) {
+  if (context?.stage === 'auth.getUser' && isSignedOutError(info)) {
+    result = { error: '로그인 상태를 확인할 수 없습니다. 다시 로그인한 뒤 이 화면에서 작업을 확인해주세요.', code: 'authentication' }
+  } else if (['cron.send_push', 'device.test.send'].includes(operation) && [404, 410].includes(info.statusCode || 0)) {
     result = { error: '기기의 푸시 구독이 만료되었습니다. 다시 등록해주세요.', code: 'not_found' }
   } else if (info.code === 'P0001' && domainMessages[operation]?.includes(info.message || '')) {
     result = expectedActionError(info.message!)
@@ -83,6 +85,11 @@ export function actionFailure(operation: string, error: unknown): ActionError {
       : info.digest?.startsWith('FL-temporary-') ? 'temporary' : failureKind(error)
     result = { error: kind === 'configuration' ? '서비스 설정을 확인해야 합니다. 운영자에게 문의해주세요.' : '요청 결과를 확인하지 못했습니다. 입력은 유지하고 현재 상태를 확인한 뒤 다시 시도해주세요.', code: kind }
   }
-  const reference = logServerFailure(operation, error, info.digest?.startsWith('FL-') ? info.digest : undefined, undefined, { code: result.code, message: result.error })
+  if (context?.mutationOutcome === 'succeeded') {
+    result = { ...result, error: '저장은 완료되었지만 화면 갱신에 실패했습니다. 현재 목록을 다시 확인해주세요.' }
+  } else if (context?.intent === 'read' && ['temporary', 'unexpected'].includes(result.code)) {
+    result = { ...result, error: '정보를 불러오지 못했습니다. 잠시 후 다시 조회해주세요.' }
+  }
+  const reference = logServerFailure(operation, error, info.digest?.startsWith('FL-') ? info.digest : undefined, undefined, { code: result.code, message: result.error }, context)
   return { ...result, reference, error: `${result.error} (문의 번호: ${reference})` }
 }

@@ -1,3 +1,4 @@
+import RecoveryPageMarker from '@/components/RecoveryPageMarker'
 import ReadFailureCard from '@/components/ReadFailureCard'
 import { logServerFailure, checkServerRead } from '@/lib/server-errors'
 import type { ReactNode } from 'react'
@@ -194,6 +195,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-8">
+      <RecoveryPageMarker />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h1 className="text-2xl font-bold">대시보드</h1>
           <p className="text-muted-foreground">{community?.name} 공동체에서의 영성생활</p></div>

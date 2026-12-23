@@ -12,7 +12,9 @@ function load(file, imports = {}, logs = []) {
     if (name === '@/lib/client-action') return clientAction
     if (name === 'server-only') return {}
     if (name in imports) return imports[name]
-    if (name === './error-record') return errorRecord
+    if (name === './error-record' || name === '@/lib/error-record') return errorRecord
+    if (name === './error-telemetry') return require('./helpers/action-errors.cjs').load('src/lib/error-telemetry.ts')
+    if (name === '@/components/RecoveryPageMarker') return { default: () => null }
     if (name === 'next/server') return { after() {} }
     if (name === './error-store' || name === '@/lib/error-store') return { persistErrorRecord: async () => true }
     if (name === '@/lib/client-errors') return require('./helpers/action-errors.cjs').load('src/lib/client-errors.ts')

@@ -13,6 +13,7 @@ function load(file, imports = {}) {
     if (name === '@/lib/client-action') return clientAction
     if (name in imports) return imports[name]
     if (['react/jsx-runtime', 'date-fns', 'date-fns-tz'].includes(name)) return require(name)
+    if (name === '@/components/RecoveryPageMarker') return { default: () => null }
     throw new Error(`Unexpected import: ${name}`)
   } }
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), {

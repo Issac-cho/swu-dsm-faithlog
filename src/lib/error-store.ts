@@ -3,7 +3,7 @@ import type { ErrorRecord } from './error-record'
 import { maintenanceConfig } from './maintenance'
 
 // This path must never call the application logger: DB failure must not recursively report itself.
-export async function errorStoreRpc(name: 'record_app_error' | 'prune_app_errors' | 'mark_error_job_recovered', args: object) {
+export async function errorStoreRpc(name: 'record_app_error' | 'prune_app_errors' | 'mark_error_job_recovered' | 'record_browser_error' | 'record_error_recovery', args: object) {
   if (maintenanceConfig().mode !== 'off') return { ok: false, reason: 'maintenance' }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -14,7 +14,7 @@ export async function errorStoreRpc(name: 'record_app_error' | 'prune_app_errors
       body: JSON.stringify(args), cache: 'no-store', signal: AbortSignal.timeout(2500),
     })
     if (!response.ok) return { ok: false, reason: 'write_failed', status: response.status }
-    return { ok: true, value: await response.json() as boolean | number }
+    return { ok: true, value: await response.json() as boolean | number | string }
   } catch { return { ok: false, reason: 'unavailable' } }
 }
 

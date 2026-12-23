@@ -9,6 +9,10 @@ function load(file, imports = {}, globals = {}) {
   const context = { exports: {}, Date, Response, ...globals, require(name) {
     if (name === '@/lib/action-errors') return actionErrors
     if (name === '@/lib/client-action') return clientAction
+    if (name === '@/lib/contact-action') return require('./helpers/action-errors.cjs').load('src/lib/contact-action.ts', {
+      '@/utils/supabase/server': imports['@/utils/supabase/server'], './action-errors': actionErrors,
+    })
+    if (name === '@/components/ReauthenticationNotice') return { default: 'ReauthenticationNotice' }
     if (name === '@/lib/job-diagnostics') return { observeJob: (_operation, run) => run() }
     if (name === 'react/jsx-runtime') return require(name)
     if (Object.hasOwn(imports, name)) return imports[name]
@@ -33,7 +37,7 @@ test('contact actions validate before RPC and send only title/body plus request 
   const actions = load('src/app/app/contact/actions.ts', {
     '@/lib/operator-contact': helpers,
     '@/lib/notification-items': { validUuid: value => value === id },
-    '@/utils/supabase/server': { createClient: async () => ({ rpc: async (name, args) => { calls.push([name, args]); return { error: null } } }) },
+    '@/utils/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id } }, error: null }) }, rpc: async (name, args) => { calls.push([name, args]); return { error: null } } }) },
     'next/cache': { revalidatePath() {} },
   })
   assert.ok((await actions.submitInquiry('forged', 'title', 'body')).error)

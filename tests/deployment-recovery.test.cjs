@@ -78,7 +78,7 @@ test('recovery UI uses a manual full reload only for asset/deployment failures',
   ]) {
     const html = renderToStaticMarkup(React.createElement(Recovery, { error, retry() {} }))
     assert.equal(html.includes('>새로고침</button>'), reload)
-    assert.equal(html.includes('>다시 시도</button>'), !reload)
+    assert.equal(html.includes('>다시 시도</button>'), !reload && error.message !== 'Failed to fetch')
     assert.doesNotMatch(html, /private\.test|private-id|private internal|입력은 유지됩니다/)
   }
   recovery.showRecovery('safe-reference', 'asset_load')

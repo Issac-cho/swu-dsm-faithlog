@@ -69,10 +69,25 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 - JWT 진단은 정확히 일치하는 `JWT expired`, `JWT issued at future`, `JWT not yet valid`만 원문을 보존합니다. 이미 생략된 과거 원문은 복구할 수 없습니다.
 - 브라우저 작업은 `callAction('작업명', 실행함수)`로 명시하고, 허용한 작업명과 통신·시간 초과·배포 불일치 등의 유형만 기록합니다. 입력값이나 원문 예외는 보내지 않습니다.
+- 브라우저 화면의 `network_error`·`offline`·`timeout`은 일시 장애로 수집하며, 연결 확인 후 사용자가 직접 다시 불러오도록 안내합니다. 저장·삭제 요청은 자동 재실행하지 않습니다. 일반 `TypeError/unknown`을 네트워크 오류로 단정하지 않고, 서버 오류 digest가 있으면 오프라인 관측보다 우선합니다. 새 분류는 신규 수집부터 적용하며 과거 저장 기록은 변경하지 않습니다. 이번 분류·안내 변경에 추가 SQL·환경 변수는 없습니다.
 - 네트워크 원인에서는 `ETIMEDOUT`, `ECONNRESET` 등 허용한 코드만 추출합니다. 주소와 자유 형식 상세는 계속 생략합니다.
 - 예약 작업의 같은 대기열 준비 단계가 나중에 성공하면 기존 오류의 `job_recovered_at`에 표시합니다. 실제 알림 수신 확인은 아니며, 성공을 새 장애로 저장하거나 실패 작업을 자동 재시도하지 않습니다.
 
 새 로컬 테스트 DB에서 `psql -v ON_ERROR_STOP=1 -f tests/error-diagnostics.sql`로 후속 성공의 범위·권한·중복 방지를 검사합니다. 운영 DB에서는 테스트 SQL을 실행하지 않습니다.
+
+### 브라우저 요청·환경·복구 상세 관측
+
+**`supabase/add_browser_error_diagnostics.sql`을 기존 `add_error_records.sql` 적용 환경에 먼저 실행한 뒤 앱을 배포합니다.** SQL은 재실행 가능하며 기존 기록은 변경하지 않습니다. 신규 필수 환경 변수는 없습니다. Vercel 시스템 환경 변수가 제공되면 공개 가능한 배포 ID 또는 Git 커밋 ID만 빌드에 포함하고, 확인할 수 없으면 `unknown`으로 남깁니다. Next.js의 배포 라우팅 설정은 변경하지 않습니다.
+
+- 브라우저 상세 자료는 `app_error_observations`에 저장합니다. 서버의 원래 오류 진단을 덮어쓰지 않으며, 운영자 RLS를 적용하고 원본 오류의 30일 정리 시 함께 삭제합니다. 오류당 같은 계정의 최초 관측 1건·복구 관측 최대 12건, 계정당 시간당 신규 관측 최대 60건입니다. 권한 확인에 필요한 계정 ID는 수집 API가 검증한 값만 사용하며 브라우저가 지정할 수 없습니다.
+- `pageId`는 화면 방문별 임시 UUID이며 방문 경로가 바뀌면 새로 생성합니다. `errorIndex`는 해당 화면에 새 오류 보고를 추가한 순서입니다. 복구 결과에서는 증가하지 않고 새로 열린 정상 화면은 0일 수 있습니다. `online`은 브라우저의 연결 관측값이며 서버 접근 가능 여부를 보장하지 않습니다. `visibility`와 `displayMode`는 화면 활성 상태·브라우저/PWA 실행 상태입니다.
+- `clientDeploymentId`는 브라우저 빌드, `request.serverDeploymentId`는 실제 응답 헤더에서 읽은 배포 버전, `collectorDeploymentId`는 오류 수집 서버의 버전입니다. 서버가 직접 기록한 오류에는 `serverDeploymentId`도 남깁니다. 수집 서버 버전을 실패 요청의 서버 버전으로 해석하지 않습니다.
+- 기존 same-origin fetch를 한 번 감싸 요청의 종류와 응답 상태·헤더 도착까지의 시간을 관측합니다. 응답 객체·본문·원래 오류는 그대로 전달하고 요청을 재전송하지 않습니다. 외부 origin, 인증 서버 요청, `/api/errors`와 `/api/analytics`는 관측에서 제외합니다. 지원 브라우저에서는 Next 정적 파일의 Resource Timing도 관측합니다. 응답을 못 받거나 브라우저가 상태를 제공하지 않으면 `httpStatus=null`로 남깁니다. 0을 HTTP 상태로 기록하지 않습니다.
+- `request`는 실제 fetch 오류 객체에 연결된 관측 또는 Action 호출 전체 시간입니다. 연결할 수 없는 화면 오류는 `unknown`입니다. `recentRequests`는 최근 10초의 최대 5건이며 원인으로 확정된 요청이 아닙니다. Action 호출 전체 시간과 fetch 응답 헤더까지의 시간, 파일 리소스 전체 시간은 `measurement`로 구분합니다. 브라우저 메모리에는 최대 10건만 유지하고 URL·본문·헤더·쿠키·개인정보는 전송하지 않습니다.
+- 복구는 원래 문의 번호·임시 화면 ID·시도 UUID에 연결합니다. 버튼 클릭은 `started`, 같은 경로의 오류 재관측은 `error_again`, 후속 Action 응답은 `action_succeeded/action_rejected/redirected`로 기록합니다. 정상 페이지 분기 커밋은 대시보드·셀·체크리스트의 Marker에서 `page_rendered`로 확인합니다. 이는 모든 중첩 조회나 원래 저장·삭제 성공의 증거가 아닙니다. 다른 화면이나 종료 등에서 결과를 관측하지 못하면 미확인으로 남깁니다. 복구 결과에도 당시의 요청·연결 상태를 첨부합니다.
+- 복구 전후 연결을 위해 sessionStorage에 문의 번호·임시 UUID·정제한 경로·시작 시각만 최대 5분 유효하게 보관합니다. 자동 재실행하지 않습니다. 보고 큐는 오류와 복구 합계 최대 20건/24시간이며 오류를 먼저 전송합니다. 복구는 새 장애 행이나 새 장애 푸시를 생성하지 않습니다. 자료는 진단용 브라우저 관측이며 권한 결정·업무 처리 성공 판단에 사용하지 않습니다.
+
+검증: `node --test tests/*.test.cjs`, `node tests/browser-diagnostics.browser.cjs`. SQL은 **새 격리 로컬 DB에서만** `psql -v ON_ERROR_STOP=1 -f tests/browser-error-diagnostics.sql`로 검증합니다. 실제 운영 로그·실기기 PWA 검증과 모의 수집/로컬 DB 검증은 구분합니다. SQL 미적용 등으로 상세 조회가 실패해도 기존 오류 목록은 표시합니다.
 
 ### 저장·삭제 오류와 운영 반영
 

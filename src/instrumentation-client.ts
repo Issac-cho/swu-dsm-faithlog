@@ -1,4 +1,10 @@
-import { flushClientErrors, reportClientError } from '@/lib/client-errors'
+import { flushClientErrors, leaveRecoveryPage, reportClientError } from '@/lib/client-errors'
+import { installBrowserDiagnostics, newDiagnosticPage } from '@/lib/browser-diagnostics'
+
+try { installBrowserDiagnostics() } catch { /* Monitoring must not break startup. */ }
+export function onRouterTransitionStart(url: string) {
+  try { const path = new URL(url, location.href).pathname; leaveRecoveryPage(path); newDiagnosticPage(path) } catch { /* Optional observation. */ }
+}
 
 window.addEventListener('error', event => { if (event.error) reportClientError('browser.runtime', event.error) })
 window.addEventListener('unhandledrejection', event => {

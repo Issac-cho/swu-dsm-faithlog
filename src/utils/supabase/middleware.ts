@@ -32,14 +32,20 @@ export async function updateSession(request: NextRequest) {
         getAll() {
           return request.cookies.getAll()
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet, headers) {
+          const previousCookies = supabaseResponse.cookies.getAll()
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({
             request,
           })
+          previousCookies.forEach(cookie => supabaseResponse.cookies.set(cookie))
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
           )
+          // SSR 0.12 supplies cache protection alongside refreshed session cookies.
+          supabaseResponse.headers.set('Cache-Control', headers?.['Cache-Control'] || 'private, no-store')
+          supabaseResponse.headers.set('Expires', headers?.Expires || '0')
+          supabaseResponse.headers.set('Pragma', headers?.Pragma || 'no-cache')
         },
       },
     }

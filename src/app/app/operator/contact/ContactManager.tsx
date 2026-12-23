@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { callAction } from '@/lib/client-action'
+import ReauthenticationNotice from '@/components/ReauthenticationNotice'
 import { contactDate, roleLabels, type Inquiry, type OperatorPost } from '@/lib/operator-contact'
 import { contactPosts, contactPost, savePost, deleteDraft, inquiryList, readInquiry, setContactPreference } from '../../contact/actions'
 
@@ -20,6 +21,8 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
   const [more, setMore] = useState(false)
   const [enabled, setEnabled] = useState(initialEnabled)
   const [error, setError] = useState('')
+  const [authRequired, setAuthRequired] = useState(false)
+  const mutating = useRef(false)
   const [status, setStatus] = useState('')
   const [editing, setEditing] = useState<OperatorPost | null>(null)
   const [preview, setPreview] = useState(false)
@@ -27,17 +30,21 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
   const [inquiry, setInquiry] = useState<Inquiry | null>(null)
   const [pending, startTransition] = useTransition()
 
+  function fail(result: { error?: string; code?: string }, fallback = '요청을 처리하지 못했습니다.') {
+    setAuthRequired(result.code === 'authentication')
+    setError(result.error || fallback)
+  }
   async function load(reset = true) {
     if (tab === 'posts') {
       const result = await callAction('contactPosts', () => contactPosts(reset ? 0 : posts.length, true))
-      if (!result.data) { setError(result.error || '목록을 불러오지 못했습니다.'); return }
+      if (!result.data) { fail(result, '목록을 불러오지 못했습니다.'); return }
       setPosts(current => reset ? result.data : [...current, ...result.data]); setMore(result.data.length === 20)
     } else {
       const result = await callAction('inquiryList', () => inquiryList(reset ? 0 : inquiries.length, unreadOnly))
-      if (!result.data) { setError(result.error || '목록을 불러오지 못했습니다.'); return }
+      if (!result.data) { fail(result, '목록을 불러오지 못했습니다.'); return }
       setInquiries(current => reset ? result.data : [...current, ...result.data]); setMore(result.data.length === 20)
     }
-    setError('')
+    setError(''); setAuthRequired(false)
   }
   useEffect(() => {
     let active = true
@@ -45,15 +52,15 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
       if (tab === 'posts') {
         const result = await callAction('contactPosts', () => contactPosts(0, true))
         if (!active) return
-        if (!result.data) { setError(result.error || '목록을 불러오지 못했습니다.'); return }
+        if (!result.data) { fail(result, '목록을 불러오지 못했습니다.'); return }
         setPosts(result.data); setMore(result.data.length === 20)
       } else {
         const result = await callAction('inquiryList', () => inquiryList(0, unreadOnly))
         if (!active) return
-        if (!result.data) { setError(result.error || '목록을 불러오지 못했습니다.'); return }
+        if (!result.data) { fail(result, '목록을 불러오지 못했습니다.'); return }
         setInquiries(result.data); setMore(result.data.length === 20)
       }
-      setError('')
+      setError(''); setAuthRequired(false)
     })
     return () => { active = false }
   }, [tab, unreadOnly])
@@ -64,11 +71,14 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
   }
   function changePost(patch: Partial<OperatorPost>) { setEditing(current => current && { ...current, ...patch }); setDirty(true); setPreview(false) }
   function save(state: OperatorPost['state']) {
-    if (!editing) return
+    if (!editing || mutating.current) return
+    mutating.current = true
     startTransition(async () => {
-      const result = await callAction('savePost', () => savePost(editing.id, editing.kind, editing.title, editing.body, state))
-      if (result.error) { setError(result.error); return }
-      setEditing(null); setPreview(false); setDirty(false); setStatus('공지를 저장했습니다.'); await load()
+      try {
+        const result = await callAction('savePost', () => savePost(editing.id, editing.kind, editing.title, editing.body, state))
+        if (result.error) { fail(result); return }
+        setEditing(null); setPreview(false); setDirty(false); setStatus('공지를 저장했습니다.'); await load()
+      } finally { mutating.current = false }
     })
   }
   return <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-6">
@@ -76,21 +86,22 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
     <h1 className="text-2xl font-bold">소통 창구 관리</h1>
     <div className="flex flex-wrap gap-2"><Button disabled={pending} variant={tab === 'posts' ? 'default' : 'outline'} onClick={() => { setTab('posts'); setStatus('') }}>공지 관리</Button><Button disabled={pending} variant={tab === 'inquiries' ? 'default' : 'outline'} onClick={() => { setTab('inquiries'); setStatus('') }}>받은 문의 · 안 읽음 {initialUnread}건</Button></div>
     {status && <p role="status" className="text-sm text-primary">{status}</p>}
+    {authRequired && !editing && <ReauthenticationNotice />}
     {error && !editing && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {tab === 'posts' ? <>
       <Button disabled={pending} onClick={() => { setError(''); setDirty(false); setEditing({ id: crypto.randomUUID(), kind: 'notice', title: '', body: '', state: 'draft', published_at: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }) }}>공지 작성</Button>
       <div className="divide-y rounded-xl border">{posts.map(post => <button key={post.id} disabled={pending} className="w-full space-y-1 p-4 text-left hover:bg-muted" onClick={() => startTransition(async () => {
         const result = await callAction('contactPost', () => contactPost(post.id, true))
-        if (!result.data) { setError(result.error || '공지를 불러오지 못했습니다.'); return }
-        setEditing(result.data); setDirty(false); setPreview(false); setError('')
+        if (!result.data) { fail(result, '공지를 불러오지 못했습니다.'); return }
+        setEditing(result.data); setDirty(false); setPreview(false); setError(''); setAuthRequired(false)
       })}><span className="text-xs text-muted-foreground">{post.kind === 'update' ? '업데이트' : '공지'} · {states[post.state]}</span><span className="block break-words font-medium">{post.title}</span><span className="text-xs text-muted-foreground">{contactDate(post.published_at || post.created_at)}</span></button>)}</div>
       {!posts.length && !pending && !error && <p className="text-muted-foreground">등록된 공지가 없습니다.</p>}
     </> : <>
       <div className="space-y-2 rounded-xl border p-4">
         <label className="flex items-center gap-2"><input type="checkbox" checked={enabled} disabled={pending} onChange={event => { const next = event.target.checked; startTransition(async () => {
           const result = await callAction('setContactPreference', () => setContactPreference(next))
-          if (result.error) { setError(result.error); return }
-          setEnabled(next); setStatus('문의 요약 알림 설정을 저장했습니다.'); setError('')
+          if (result.error) { fail(result); return }
+          setEnabled(next); setStatus('문의 요약 알림 설정을 저장했습니다.'); setError(''); setAuthRequired(false)
         }) }} />문의 요약 알림 받기 (3시간마다)</label>
         <p className="text-xs text-muted-foreground">한국 시간 0·3·6·9·12·15·18·21시에 안 읽은 문의가 있을 때 개수만 알려드립니다. 내 정보에서 기기 등록과 알림 허용도 필요합니다.</p>
         <Link href="/app/settings" className="text-sm underline">기기 알림 설정</Link>
@@ -98,7 +109,7 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
       <div className="flex items-center justify-between"><label className="flex items-center gap-2"><input type="checkbox" checked={unreadOnly} disabled={pending} onChange={event => setUnreadOnly(event.target.checked)} />안 읽은 문의만</label><Button variant="outline" disabled={pending} onClick={() => { router.refresh(); startTransition(() => load()) }}>새로고침</Button></div>
       <div className="divide-y rounded-xl border">{inquiries.map(item => <button key={item.id} disabled={pending} className="w-full space-y-1 p-4 text-left hover:bg-muted" onClick={() => startTransition(async () => {
         const result = await callAction('readInquiry', () => readInquiry(item.id))
-        if (!result.data) { setError(result.error || '문의를 불러오지 못했습니다.'); return }
+        if (!result.data) { fail(result, '문의를 불러오지 못했습니다.'); return }
         setInquiry(result.data); setError(''); router.refresh(); await load()
       })}><span className="text-xs text-primary">{item.read_at ? '읽음' : '안 읽음'}</span><span className="block break-words font-medium">{item.title}</span><span className="text-xs text-muted-foreground">{item.sender.nickname || '닉네임 미설정'} · {contactDate(item.created_at)}</span></button>)}</div>
       {!inquiries.length && !pending && !error && <p className="text-muted-foreground">{unreadOnly ? '안 읽은 문의가 없습니다.' : '접수된 문의가 없습니다.'}</p>}
@@ -113,16 +124,19 @@ export default function ContactManager({ initialEnabled, initialUnread, initialT
         <label className="block space-y-2"><span>제목</span><Input required maxLength={100} disabled={pending} value={editing.title} onChange={event => changePost({ title: event.target.value })} /></label>
         <label className="block space-y-2"><span>본문</span><textarea required maxLength={20000} disabled={pending} value={editing.body} onChange={event => changePost({ body: event.target.value })} className="min-h-52 w-full rounded border bg-background p-3" /></label>
         {preview && <section aria-label="공지 미리보기" className="space-y-3 rounded-lg border bg-muted/40 p-4"><span className="text-xs">{editing.kind === 'update' ? '업데이트' : '공지'} · {contactDate(editing.published_at || new Date().toISOString())}</span><h2 className="break-words font-bold">{editing.title}</h2><p className="whitespace-pre-wrap break-words leading-relaxed">{editing.body}</p></section>}
+        {authRequired && <ReauthenticationNotice />}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="outline" disabled={pending}>미리보기</Button>
           {!editing.published_at && <Button type="button" variant="outline" disabled={pending} onClick={() => save('draft')}>초안 저장</Button>}
           <Button type="button" disabled={pending || !preview} onClick={() => save('published')}>{editing.published_at ? '게시 내용 저장' : '발행'}</Button>
           {editing.published_at && <Button type="button" variant="outline" disabled={pending} onClick={() => save('hidden')}>게시 내리기</Button>}
-          {!editing.published_at && posts.some(post => post.id === editing.id) && <Button type="button" variant="destructive" disabled={pending} onClick={() => { if (!window.confirm('이 초안을 삭제할까요?')) return; startTransition(async () => {
-            const result = await callAction('deleteDraft', () => deleteDraft(editing.id))
-            if (result.error) { setError(result.error); return }
-            setEditing(null); setDirty(false); await load()
+          {!editing.published_at && posts.some(post => post.id === editing.id) && <Button type="button" variant="destructive" disabled={pending} onClick={() => { if (mutating.current || !window.confirm('이 초안을 삭제할까요?')) return; mutating.current = true; startTransition(async () => {
+            try {
+              const result = await callAction('deleteDraft', () => deleteDraft(editing.id))
+              if (result.error) { fail(result); return }
+              setEditing(null); setDirty(false); await load()
+            } finally { mutating.current = false }
           }) }}>초안 삭제</Button>}
         </div>
       </form>}
