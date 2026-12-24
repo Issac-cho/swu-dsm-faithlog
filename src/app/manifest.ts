@@ -11,19 +11,10 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: '#000000',
     icons: [
       {
-        src: '/dsm_logo.jpg',
-        sizes: 'any',
-        type: 'image/jpeg',
-      },
-      {
-        src: '/dsm_logo.jpg',
-        sizes: '192x192',
-        type: 'image/jpeg',
-      },
-      {
-        src: '/dsm_logo.jpg',
-        sizes: '512x512',
-        type: 'image/jpeg',
+        src: '/faithlog-home-icon-v1.png',
+        sizes: '1254x1254',
+        type: 'image/png',
+        purpose: 'any',
       },
     ],
   }
