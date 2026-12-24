@@ -78,7 +78,7 @@ export default async function AppLayout({
         <div className="flex min-w-0 items-center gap-1 sm:gap-4 [&>button]:mr-0">
           <BackButton />
           <Link href="/app/dashboard" className="shrink-0 font-semibold text-lg">
-            슈데페
+            FaithLog
           </Link>
           <nav className="hidden xl:flex flex-wrap gap-3 ml-4 text-sm font-medium">
             {communityNav(modules).filter(item => item.href !== '/app/settings').map(item => (

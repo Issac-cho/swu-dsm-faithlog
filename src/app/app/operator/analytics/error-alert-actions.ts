@@ -40,7 +40,7 @@ export async function testErrorAlert(): Promise<{ error?: string; success?: bool
     if (error) return failed
     if (!data) return { error: '현재 기기 등록을 확인하거나 1분 후 다시 시도해주세요.' }
     try {
-      await sendPush(data, { title: '슈데페 오류 알림 테스트', body: '본인 기기의 오류 알림 수신 확인용입니다. 실제 장애가 아닙니다.', url: '/app/operator/analytics#error-records', tag: 'error-alert-test' }, 60)
+      await sendPush(data, { title: 'FaithLog 오류 알림 테스트', body: '본인 기기의 오류 알림 수신 확인용입니다. 실제 장애가 아닙니다.', url: '/app/operator/analytics#error-records', tag: 'error-alert-test' }, 60)
       return { success: true }
     } catch (error) {
       if (pushFailure(error).result === 'gone') await db.from('push_devices').update({ active: false }).eq('id', data.id).eq('user_id', context.user.id).eq('updated_at', data.updated_at)

@@ -14,16 +14,17 @@ const geistMono = Geist_Mono({
 
 import PwaRegistry from "@/components/PwaRegistry";
 import ActionRecovery from '@/components/ActionRecovery';
+import BrandChangeNotice from '@/components/BrandChangeNotice';
 
 import { Viewport } from 'next'
 
 export const metadata: Metadata = {
-  title: "SWU-DSM-FaithLog (슈데페)",
+  title: "FaithLog",
   description: "영성생활 기록 및 공동체 관리 PWA",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "슈데페",
+    title: "FaithLog",
   },
   formatDetection: {
     telephone: false,
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <PwaRegistry />
         <ActionRecovery />
+        <BrandChangeNotice />
         {children}
       </body>
     </html>

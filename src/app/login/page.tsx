@@ -48,7 +48,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>로그인</CardTitle>
-          <CardDescription>SWU-DSM-FaithLog 계정으로 로그인하세요</CardDescription>
+          <CardDescription>FaithLog 계정으로 로그인하세요</CardDescription>
         </CardHeader>
         <form onSubmit={event => { event.preventDefault(); void handleSubmit(new FormData(event.currentTarget)) }}>
           <Suspense fallback={null}><NotificationReturn /></Suspense>

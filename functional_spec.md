@@ -1,6 +1,6 @@
-# SWU-DSM-FaithLog 기능설명서 📖
+# FaithLog 기능설명서 📖
 
-SWU-DSM-FaithLog는 공동체(교회, 동아리 등) 구성원들의 영성 생활을 기록하고, 서로 나누며, 달란트 시스템을 통해 동기를 부여하는 **PWA(Progressive Web App) 기반의 모바일 친화적 웹 애플리케이션**입니다.
+FaithLog는 공동체(교회, 동아리 등) 구성원들의 영성 생활을 기록하고, 서로 나누며, 달란트 시스템을 통해 동기를 부여하는 **PWA(Progressive Web App) 기반의 모바일 친화적 웹 애플리케이션**입니다.
 
 ---
 

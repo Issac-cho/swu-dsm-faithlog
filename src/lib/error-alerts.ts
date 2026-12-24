@@ -22,7 +22,7 @@ export function errorAlertPayload(job: ErrorAlertJob) {
   const feature = Object.hasOwn(operations, job.operation) ? operations[job.operation] : '서비스 처리'
   const category = Object.hasOwn(categories, job.category) ? categories[job.category] : '예상 밖 오류'
   return {
-    title: job.phase === 'summary' ? '슈데페 반복 오류 요약' : '슈데페 오류 감지',
+    title: job.phase === 'summary' ? 'FaithLog 반복 오류 요약' : 'FaithLog 오류 감지',
     body: `${time} (한국 시간) · ${job.browser ? '브라우저에서 보고됨 · 결과 확인 필요' : `${feature} · ${category}`} · ${job.occurrences}건\n문의 번호: ${validReference(job.reference) ? job.reference : '확인 필요'}`,
     url: errorAlertPath(job.reference), tag: `error-alert-${job.round}`, expiresAt: job.expires_at,
   }

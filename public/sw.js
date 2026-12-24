@@ -3,7 +3,7 @@ const CACHE_NAME = 'swu-dsm-faithlog-v2';
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { /* A visible fallback is required even for malformed pushes. */ }
-  event.waitUntil(self.registration.showNotification(data.title || '슈데페 알림', {
+  event.waitUntil(self.registration.showNotification(data.title || 'FaithLog 알림', {
     body: data.body || '앱에서 내용을 확인해주세요.',
     icon: '/icon-192x192.png', badge: '/icon-192x192.png',
     tag: data.tag || 'faithlog',

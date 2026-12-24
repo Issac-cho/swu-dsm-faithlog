@@ -1,4 +1,4 @@
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { buttonVariants } from '@/components/ui/button'
 import Link from 'next/link'
 
@@ -21,7 +21,7 @@ export default function InstallGuidePage() {
             <p>1. Safari 앱을 열고 현재 주소(swu-dsm-faithlog.vercel.app)에 접속합니다.</p>
             <p>2. 화면 하단 중앙에 있는 <strong>공유 버튼(네모 안에서 위로 향하는 화살표 모양)</strong>을 클릭합니다.</p>
             <p>3. 메뉴를 아래로 조금 내려서 <strong>[홈 화면에 추가]</strong>를 클릭합니다.</p>
-            <p>4. 우측 상단의 '추가'를 누르면 바탕화면에 앱이 설치됩니다!</p>
+            <p>4. 우측 상단의 ‘추가’를 누르면 바탕화면에 앱이 설치됩니다!</p>
           </CardContent>
         </Card>
 

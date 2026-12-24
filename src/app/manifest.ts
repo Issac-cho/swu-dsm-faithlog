@@ -2,8 +2,8 @@ import { MetadataRoute } from 'next'
  
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'SWU-DSM-FaithLog',
-    short_name: '슈데페',
+    name: 'FaithLog',
+    short_name: 'FaithLog',
     description: '영성생활 기록 및 공동체 관리 PWA',
     start_url: '/',
     display: 'standalone',

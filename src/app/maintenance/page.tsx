@@ -9,7 +9,7 @@ export default function MaintenancePage() {
   const config = maintenanceConfig()
   return <main className="flex min-h-dvh items-center justify-center bg-background p-6">
     <section className="w-full max-w-md space-y-6 rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
-      <p className="text-sm font-semibold text-primary">슈데페 서비스 점검</p>
+      <p className="text-sm font-semibold text-primary">FaithLog 서비스 점검</p>
       <h1 className="text-2xl font-bold">잠시 쉬어가고 있어요</h1>
       <p className="break-words leading-relaxed text-muted-foreground">{config.message}</p>
       {(config.start || config.end) && <div className="space-y-2 rounded-lg bg-muted p-4 text-sm">
