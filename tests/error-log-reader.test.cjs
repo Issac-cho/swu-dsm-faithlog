@@ -17,6 +17,55 @@ function reader(fetcher, overrides = {}) {
 const request = (query = windowQuery, token = secret) => new Request(`https://app.test/api/operator/error-logs?${query}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
 const dbResponse = (rows, total = rows.length) => Response.json(rows, { headers: { 'content-range': `0-${Math.max(0, rows.length - 1)}/${total}` } })
 
+const diagnostics = () => ({
+  pageId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', errorIndex: 1, online: true,
+  visibility: 'visible', displayMode: 'standalone', clientDeploymentId: 'dpl_client',
+  request: { kind: 'server_action', measurement: 'fetch_headers', durationMs: 125, httpStatus: null, serverDeploymentId: 'unknown' },
+  recentRequests: [],
+})
+
+test('reader accepts the actual collector-enriched stored diagnostics without weakening client validation', async () => {
+  let stored
+  const collector = load('src/app/api/errors/route.ts', {
+    '@/utils/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'actor' } }, error: null }) } }) },
+    '@/lib/error-store': { errorStoreRpc: async (_name, args) => { stored = args; return { ok: true, value: true } } },
+    '@/lib/error-telemetry': { ...load('src/lib/error-telemetry.ts'), serverDeploymentId: () => 'dpl_collector' },
+  }, [], { URL, Response })
+  const report = { reference, timestamp: new Date().toISOString(), operation: 'browser.action', route: '/app/checklist', action: 'savePrayerRecord', failureType: 'network_error', reportId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', diagnostics: diagnostics() }
+  const saved = await collector.POST(new Request('https://app.test/api/errors', {
+    method: 'POST', headers: { origin: 'https://app.test' }, body: JSON.stringify(report),
+  }))
+  assert.equal(saved.status, 204)
+  assert.equal(stored.p_diagnostic.collectorDeploymentId, 'dpl_collector')
+  const result = reader(null).projectObservation({ kind: 'error', data: stored.p_diagnostic })
+  assert.equal(result.diagnosticUnavailable, false)
+  assert.equal(result.data.collectorDeploymentId, 'dpl_collector')
+  assert.equal(result.data.request.durationMs, 125)
+  const telemetry = load('src/lib/error-telemetry.ts')
+  assert.equal(telemetry.validBrowserDiagnostics(stored.p_diagnostic), false)
+  assert.equal(telemetry.validBrowserDiagnostics(report.diagnostics), true)
+})
+
+test('stored diagnostics preserve legacy and recovery data but reject unknown fields and unsafe nested data', () => {
+  const api = reader(null)
+  const legacy = api.projectObservation({ kind: 'error', data: diagnostics() })
+  assert.equal(legacy.diagnosticUnavailable, false)
+  assert.equal(legacy.data.collectorDeploymentId, undefined)
+  const recovery = api.projectObservation({ kind: 'recovery', data: {
+    pageId: diagnostics().pageId, attemptId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', method: 'retry', outcome: 'page_rendered',
+    diagnostics: { ...diagnostics(), collectorDeploymentId: 'dpl_collector' },
+  } })
+  assert.equal(recovery.data.diagnostics.request.durationMs, 125)
+  const unsafeBuild = api.projectObservation({ kind: 'error', data: { ...diagnostics(), collectorDeploymentId: 'private-token url=https://private.test' } })
+  assert.equal(unsafeBuild.data.collectorDeploymentId, 'unknown')
+  assert.doesNotMatch(JSON.stringify(unsafeBuild), /private-token|private.test/)
+  for (const data of [
+    { ...diagnostics(), collectorDeploymentId: 'dpl_collector', actor: 'private-user' },
+    { ...diagnostics(), request: { ...diagnostics().request, url: 'https://private.test' } },
+    { ...diagnostics(), request: { ...diagnostics().request, durationMs: -1 } },
+  ]) assert.equal(api.projectObservation({ kind: 'error', data }).diagnosticUnavailable, true)
+})
+
 test('reader rejects missing/wrong auth and bad config before any DB request', async () => {
   let calls = 0
   const api = reader(async () => { calls++; throw Error('must not query') })

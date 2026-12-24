@@ -32,16 +32,24 @@ export function projectLogRecord(value: unknown, detail = false) {
   return result
 }
 
+function storedBrowserDiagnostics(value: unknown) {
+  // Only the collector may add this field. Keep the client DTO validator strict.
+  const { collectorDeploymentId, ...diagnostics } = object(value)
+  if (!validBrowserDiagnostics(diagnostics)) return null
+  return { ...diagnostics, ...(collectorDeploymentId !== undefined ? { collectorDeploymentId: safeDeploymentId(collectorDeploymentId) } : {}) }
+}
+
 export function projectObservation(value: unknown) {
   const row = object(value), data = object(row.data)
   let diagnostic: unknown = null
   if (row.kind === 'error') {
-    diagnostic = validBrowserDiagnostics(data) ? data : null
+    diagnostic = storedBrowserDiagnostics(data)
   } else if (row.kind === 'recovery' && validTelemetryId(data.pageId) && validTelemetryId(data.attemptId)
     && ['retry', 'reload', 'action_retry'].includes(String(data.method))
     && ['started', 'error_again', 'page_rendered', 'action_succeeded', 'action_rejected', 'redirected', 'left_page'].includes(String(data.outcome))) {
+    const recoveryDiagnostics = storedBrowserDiagnostics(data.diagnostics)
     diagnostic = { ...pick(data, ['method', 'outcome', 'pageId', 'attemptId']),
-      ...(validBrowserDiagnostics(data.diagnostics) ? { diagnostics: data.diagnostics } : {}) }
+      ...(recoveryDiagnostics ? { diagnostics: recoveryDiagnostics } : {}) }
   }
   return { kind: row.kind === 'recovery' ? 'recovery' : 'error', observedAt: row.observed_at, receivedAt: row.received_at, data: diagnostic, diagnosticUnavailable: diagnostic === null }
 }
