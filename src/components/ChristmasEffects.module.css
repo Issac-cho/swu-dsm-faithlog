@@ -1,0 +1,103 @@
+.snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snowfall.short { animation: snow-fade 2s linear forwards; }
+
+.snowfall i {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 2px 1px #b8d4e6;
+  opacity: .85;
+  animation: fall linear infinite;
+}
+
+@keyframes fall {
+  from { transform: translate3d(0, -12px, 0); }
+  to { transform: translate3d(26px, 105vh, 0); }
+}
+
+@keyframes snow-fade {
+  0%, 75% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+
+.strip {
+  position: absolute;
+  z-index: 2;
+  top: -24px;
+  left: 5px;
+  right: 5px;
+  height: 33px;
+  touch-action: pan-y;
+  cursor: default;
+  user-select: none;
+}
+
+.cap {
+  position: absolute;
+  inset: 0 auto auto -28px;
+  width: calc(100% + 56px);
+  height: 100px;
+  pointer-events: none;
+}
+
+.snowman {
+  position: absolute;
+  z-index: 3;
+  top: -51px;
+  right: 20px;
+  width: 47px;
+  height: 52px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 1px #7191ad25);
+}
+
+.snowmanBody, .snowmanHead {
+  position: absolute;
+  background: radial-gradient(circle at 35% 28%, white 40%, #edf7fc 72%, #d8e9f4);
+  border: 1px solid #b8d5e6;
+  border-radius: 50%;
+}
+
+.snowmanBody { width: 30px; height: 26px; left: 9px; bottom: 1px; }
+.snowmanHead { width: 24px; height: 24px; left: 12px; bottom: 22px; }
+.snowmanBody i { position: absolute; top: 9px; left: 13px; width: 3px; height: 3px; border-radius: 50%; background: #46616d; }
+.snowmanBody i + i { top: 16px; }
+.snowmanHead i { position: absolute; left: 6px; top: 8px; width: 3px; height: 3px; border-radius: 50%; background: #35505c; }
+.snowmanHead i + i { left: 15px; }
+.snowmanHead b { position: absolute; top: 12px; left: 10px; width: 8px; height: 5px; border-radius: 40% 90% 90% 40%; background: #ed9250; transform: rotate(-12deg); }
+.snowmanHead em { position: absolute; left: 4px; top: 13px; width: 4px; height: 2px; border-radius: 50%; background: #f2bccc; box-shadow: 14px 0 #f2bccc; }
+.snowmanArmLeft, .snowmanArmRight { position: absolute; height: 2px; width: 13px; bottom: 16px; background: #86654e; border-radius: 3px; }
+.snowmanArmLeft { left: 1px; transform: rotate(29deg); }
+.snowmanArmRight { right: 0; transform: rotate(-33deg); }
+.snowmanScarf { position: absolute; width: 28px; height: 6px; left: 10px; bottom: 22px; border-radius: 6px; background: #ba4265; transform: rotate(-5deg); }
+.snowmanScarf::after { content: ''; position: absolute; width: 7px; height: 13px; right: 3px; top: 3px; background: #ba4265; transform: rotate(-14deg); border-radius: 0 0 3px 3px; }
+.snowmanHat { position: absolute; width: 19px; height: 12px; top: 1px; left: 15px; border-radius: 4px 4px 1px 1px; background: #365365; transform: rotate(-11deg); box-shadow: inset 0 -3px #c45468; }
+.snowmanHat::after { content: ''; position: absolute; width: 26px; height: 4px; left: -4px; bottom: -2px; border-radius: 3px; background: #365365; }
+
+.greeting {
+  position: fixed;
+  z-index: 41;
+  top: 76px;
+  right: 16px;
+  border: 1px solid #c5dce9;
+  border-radius: 16px;
+  background: #f7fbff;
+  color: #28515d;
+  padding: 12px 18px;
+  box-shadow: 0 4px 20px #426b8026;
+  font-size: .875rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowfall:not(.testMotion) { display: none; }
+}

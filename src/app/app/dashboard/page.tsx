@@ -14,6 +14,7 @@ import { formatInTimeZone } from 'date-fns-tz'
 import { startOfWeek, format } from 'date-fns'
 import WeeklyProgressCard from './WeeklyProgressCard'
 import { calculateDayProgress } from '@/utils/progress'
+import { ChristmasCard } from '@/components/ChristmasEffects'
 
 export default async function DashboardPage() {
   const { supabase, user, membership, modules } = await getCommunityContext()
@@ -194,7 +195,7 @@ export default async function DashboardPage() {
   const isAdmin = ['admin', 'sub_admin'].includes(membership.role)
 
   return (
-    <div className="p-4 md:p-6 space-y-8">
+    <div className="p-4 md:p-6 space-y-8 overflow-x-clip">
       <RecoveryPageMarker />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h1 className="text-2xl font-bold">대시보드</h1>
@@ -210,7 +211,7 @@ export default async function DashboardPage() {
         <CardDescription>메뉴에서 공동체가 사용 중인 기능에 접근할 수 있습니다.</CardDescription>
       </CardHeader></Card> : null}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {shown.map(id => <div key={id} className="grid">{cards[id]}</div>)}
+        {shown.map((id, index) => <ChristmasCard key={id} snowman={index === 0}>{cards[id]}</ChristmasCard>)}
       </div>
     </div>
   )

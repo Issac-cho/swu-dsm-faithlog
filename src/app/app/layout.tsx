@@ -17,6 +17,7 @@ import AnalyticsTracker from '@/components/AnalyticsTracker'
 import BackButton from '@/components/BackButton'
 import { readAuthUser } from '@/lib/auth-server'
 import { checkServerRead } from '@/lib/server-errors'
+import { ChristmasEffects } from '@/components/ChristmasEffects'
 
 export default async function AppLayout({
   children,
@@ -69,6 +70,7 @@ export default async function AppLayout({
       <CommunityTheme key={membership?.community_id || 'none'}
         communityId={membership?.community_id || null} initialTheme={theme.theme} />
     <PostUnreadProvider key={user.id} userId={user.id}>
+    <ChristmasEffects>
     <div className="min-h-screen flex flex-col bg-background"
       data-maintenance-user={verifying ? user.id : undefined}
       data-maintenance-community={verifying ? membership?.community_id : undefined}
@@ -77,7 +79,7 @@ export default async function AppLayout({
       <header className="sticky top-0 z-10 flex min-h-16 items-center justify-between gap-2 border-b bg-background px-3 md:px-6">
         <div className="flex min-w-0 items-center gap-1 sm:gap-4 [&>button]:mr-0">
           <BackButton />
-          <Link href="/app/dashboard" className="shrink-0 font-semibold text-lg">
+          <Link href="/app/dashboard" data-christmas-logo className="shrink-0 font-semibold text-lg">
             FaithLog
           </Link>
           <nav className="hidden xl:flex flex-wrap gap-3 ml-4 text-sm font-medium">
@@ -107,6 +109,7 @@ export default async function AppLayout({
         <CommunityClosureBoundary community={membership?.community_id || null} status={closure} blocked={!!admission?.blocked && !admission.membershipId}>{children}</CommunityClosureBoundary>
       </main>
     </div>
+    </ChristmasEffects>
     </PostUnreadProvider>
     </>
   )

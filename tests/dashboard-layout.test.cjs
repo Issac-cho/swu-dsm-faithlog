@@ -109,6 +109,7 @@ test('dashboard renders saved order and skips data requests for hidden or unavai
     '@/utils/progress': { calculateDayProgress: () => ({ total: 0, completed: 0, percentage: 0 }) },
     'next/link': { default: 'a' },
     '@/components/ui/button': { Button: 'button' },
+    '@/components/ChristmasEffects': { ChristmasCard: ({ children }) => require('react').createElement('div', null, children) },
     '@/components/ui/card': { Card: 'section', CardHeader: 'header', CardTitle: 'h2', CardContent: 'div', CardDescription: 'p' },
     './WeeklyProgressCard': { default: () => { throw new Error('Hidden weekly card was rendered') } },
   }).default

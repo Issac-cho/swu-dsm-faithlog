@@ -9,6 +9,7 @@ export async function updateSession(request: NextRequest) {
     request,
   })
   const path = request.nextUrl.pathname
+  if (process.env.NODE_ENV === 'development' && path === '/christmas-preview') return supabaseResponse
   const mode = maintenanceConfig().mode
   if (path === '/maintenance') return NextResponse.next({ status: 503, headers: maintenanceHeaders })
   if (path === '/api/maintenance' || path === '/api/maintenance/logout' || path === '/sw.js' || path === '/manifest.webmanifest') return supabaseResponse
