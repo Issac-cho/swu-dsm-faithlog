@@ -16,7 +16,7 @@ export const ADMIN_GROUPS = [
     { id: 'reset', title: '전체 초기화', module: 'talent' },
   ] },
   { id: 'messages', title: '공지·알림', description: '공동체 공지와 알림 설정', tasks: [
-    { id: 'announcements', title: '공동체 공지' }, { id: 'notifications', title: '알림 설정' },
+    { id: 'notice', title: '대시보드 공지', module: 'notice' }, { id: 'announcements', title: '공동체 공지 알림' }, { id: 'notifications', title: '알림 설정' },
     { id: 'rank-alarms', title: '셀 경쟁 알림', module: 'cell' },
   ] },
   { id: 'prayer', title: '일천번제', description: '회차·기간·공동체 목표 설정', tasks: [

@@ -166,7 +166,7 @@ test('locked server factory and middleware never initialize Auth, including old 
     '@supabase/ssr': { createServerClient() { initialized++; throw Error('No Auth') } },
     'next/server': { NextResponse }, '@/lib/auth-server': {},
     '@/lib/maintenance': settings, '@/lib/maintenance-server': guard('locked'),
-  }, [], { URL })
+  }, [], { URL, process: env('locked') })
   for (const path of ['/app/dashboard', '/api/analytics', '/maintenance', '/api/maintenance', '/maintenance/login']) {
     const result = await middleware.updateSession({ url: 'http://local' + path, nextUrl: { pathname: path }, cookies: { getAll: () => [{ name: 'sb-test-auth-token.0', value: 'old' }] } })
     if (path === '/api/analytics' || path === '/maintenance') assert.equal(result.status, 503)

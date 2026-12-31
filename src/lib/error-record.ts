@@ -9,7 +9,7 @@ export const CLIENT_ACTION_NAMES = [
   'resetCommunityTalents', 'saveChecklistAlarm', 'saveNotificationItem', 'saveNotificationPreference', 'savePost',
   'savePrayerCampaign', 'savePrayerNotification', 'savePrayerRecord', 'saveRankAlarmSettings', 'saveReflection',
   'searchCommunities', 'setContactPreference', 'setExtraNotificationPreference', 'setRankAlarmPreference', 'signup',
-  'submitInquiry', 'toggleRecord', 'updateCommunityModules', 'updateCommunityPassword', 'updateCommunityTheme',
+  'submitInquiry', 'toggleRecord', 'updateCommunityModules', 'updateCommunityNotice', 'updateCommunityPassword', 'updateCommunityTheme',
   'updateDashboardLayout', 'updateProfile', 'updateRecordMemo', 'updateTalentPolicy'
 ] as const
 export type ClientActionName = typeof CLIENT_ACTION_NAMES[number]

@@ -6,6 +6,7 @@ export const MODULES = [
   { id: 'shepherd', name: '목양', description: '목자와 양 연결, 체크리스트 사용 시 연결된 회원의 기록 조회' },
   { id: 'prayer', name: '일천번제', description: '기간별 기도 시간 기록과 공동체 목표 달성 현황 (체크리스트 필요)' },
   { id: 'notifications', name: '알림', description: '공동체 공지와 기도 예약 알림 (기도는 일천번제 필요). 꺼도 설정은 보관되며 발송만 중지됩니다.' },
+  { id: 'notice', name: '공동체 공지 메모', description: '대시보드에서 공동체 안내문 보기' },
   { id: 'directory', name: '주소록', description: '공동체 구성원과 역할 보기' },
 ] as const
 

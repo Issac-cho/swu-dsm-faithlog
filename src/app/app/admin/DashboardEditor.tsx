@@ -12,15 +12,15 @@ import { updateDashboardLayout } from './dashboard-actions'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 
-export default function DashboardEditor({ communityId, modules, initialLayout }: {
-  communityId: string; modules: ModuleId[]; initialLayout: DashboardLayout
+export default function DashboardEditor({ communityId, modules, initialLayout, noticeBody }: {
+  communityId: string; modules: ModuleId[]; initialLayout: DashboardLayout; noticeBody: string
 }) {
   const [layout, setLayout] = useState(initialLayout)
   const [message, setMessage] = useState('')
   const [pending, startTransition] = useTransition()
   const router = useRouter()
   const markSaved = useUnsavedChanges(JSON.stringify(layout))
-  const preview = visibleDashboardCards(layout, modules)
+  const preview = visibleDashboardCards(layout, modules).filter(id => id !== 'notice' || noticeBody.trim())
 
   return <Card id="dashboard-editor" className="scroll-mt-20">
     <CardHeader>
@@ -41,6 +41,7 @@ export default function DashboardEditor({ communityId, modules, initialLayout }:
               }} />
               <span><span className="block font-medium">{card.title}</span>
                 <span className="block text-sm text-muted-foreground">{card.description}</span>
+                {entry.id === 'notice' && available && !noticeBody.trim() && <span className="block text-sm text-muted-foreground">공지 내용이 없어 현재 숨겨집니다.</span>}
                 {!available && <span className="block text-sm text-muted-foreground">지금은 표시되지 않음 · 필요한 기능: {card.requires.map(id => MODULES.find(module => module.id === id)!.name).join(', ')}. 선택과 순서는 보관됩니다.</span>}
               </span>
             </label>
@@ -59,7 +60,7 @@ export default function DashboardEditor({ communityId, modules, initialLayout }:
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {preview.map(id => {
             const card = DASHBOARD_CARDS.find(card => card.id === id)!
-            return <Card key={id}><CardHeader><CardTitle>{card.title}</CardTitle><CardDescription>{card.description}</CardDescription></CardHeader></Card>
+            return <Card key={id}><CardHeader><CardTitle>{card.title}</CardTitle><CardDescription>{id === 'notice' ? noticeBody : card.description}</CardDescription></CardHeader></Card>
           })}
         </div>
         {preview.length === 0 && <p className="text-sm text-muted-foreground">표시할 카드가 없습니다. 회원은 메뉴에서 사용 중인 기능에 접근할 수 있습니다.</p>}

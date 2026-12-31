@@ -11,6 +11,7 @@ import NotificationSettings from '@/app/app/admin/NotificationSettings'
 import { pushConfigured } from '@/lib/notifications-server'
 import CellManager from '@/app/app/admin/CellManager'
 import ResetTalentsButton from '@/app/app/admin/ResetTalentsButton'
+import NoticeSettings from '@/app/app/admin/NoticeSettings'
 import DashboardEditor from '@/app/app/admin/DashboardEditor'
 import { getDashboardLayout } from '@/lib/dashboard-layout-server'
 import { getCommunityModules } from '@/lib/community-modules-server'
@@ -80,6 +81,9 @@ export default async function OperatorCommunityManagePage({ params, searchParams
     : { data: [], error: null }
   checkServerRead('page.app.operator.communities.id.manage.prayerError', prayerError)
   const theme = currentTask === 'theme' ? await getCommunityTheme(supabase, communityId) : { theme: 'pink' as const, failed: false }
+  const { data: notice, error: noticeError } = hasModule(modules, 'notice') && ['notice', 'dashboard'].includes(currentTask || '')
+    ? await supabase.from('community_notices').select('body').eq('community_id', communityId).maybeSingle() : { data: null, error: null }
+  checkServerRead('admin.notice.read', noticeError)
   const dashboardLayout = currentTask === 'dashboard' ? await getDashboardLayout(supabase, communityId) : []
 
   // Fetch cells
@@ -143,6 +147,7 @@ export default async function OperatorCommunityManagePage({ params, searchParams
       {currentTask === 'theme' && <ThemeSettings key={communityId + String(theme.failed)} communityId={communityId} communityName={communityInfo.name} initialTheme={theme.theme} failed={theme.failed} />}
 
       {currentTask === 'modules' && <ModuleManager key={communityId + modules.join(',')} communityId={communityId} enabled={modules} />}
+      {currentTask === 'notice' && <NoticeSettings key={communityId} communityId={communityId} initialBody={notice?.body || ''} />}
       {currentTask === 'announcements' && <Card><CardHeader><CardTitle>공동체 공지 알림</CardTitle></CardHeader><CardContent>
         <Link className="underline" href={`/app/notifications/manage?kind=community_announcement&community=${communityId}&returnTo=${encodeURIComponent(adminHref(base, 'messages', 'announcements'))}`}>공지 작성·즉시 발송·예약 관리</Link>
       </CardContent></Card>}
@@ -155,7 +160,7 @@ export default async function OperatorCommunityManagePage({ params, searchParams
         campaigns={prayerCampaigns || []} active={hasModule(modules, 'notifications')} prayerActive={hasModule(modules, 'prayer')}
         summary={notificationSummary || []} ready={pushConfigured()} />}
 
-      {currentTask === 'dashboard' && <DashboardEditor key={JSON.stringify([communityId, modules, dashboardLayout])} communityId={communityId} modules={modules} initialLayout={dashboardLayout} />}
+      {currentTask === 'dashboard' && <DashboardEditor key={JSON.stringify([communityId, modules, dashboardLayout])} communityId={communityId} modules={modules} initialLayout={dashboardLayout} noticeBody={notice?.body || ''} />}
 
       {currentTask === 'closure' && closure && <CommunityClosureControls community={communityId} status={closure} operator />}
       {currentTask === 'password' && <CommunitySettings key={communityId} communityId={communityId} initialPassword={communityInfo.join_password || ''} />}

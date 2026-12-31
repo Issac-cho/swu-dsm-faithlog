@@ -1,6 +1,7 @@
 import { hasModule, type ModuleId } from './community-modules'
 
 export const DASHBOARD_CARDS = [
+  { id: 'notice', title: '공동체 공지', description: '관리자가 작성한 공동체 안내문', requires: ['notice'] },
   { id: 'today', title: '오늘의 체크리스트', description: '오늘의 체크 현황과 작성 버튼', requires: ['checklist'] },
   { id: 'weekly', title: '주간 달성률', description: '이번 주 진행률과 달란트 사용 시 올체크 보상', requires: ['checklist'] },
   { id: 'commitment', title: '이번 주 다짐', description: '나의 주간 다짐과 다짐/평가 이동 버튼', requires: ['reflection'] },
@@ -14,7 +15,7 @@ export type DashboardCardId = typeof DASHBOARD_CARDS[number]['id']
 export type DashboardLayout = { id: DashboardCardId; visible: boolean }[]
 
 export function defaultDashboardLayout(): DashboardLayout {
-  return DASHBOARD_CARDS.map((card, index) => ({ id: card.id, visible: index < 4 }))
+  return DASHBOARD_CARDS.map((card, index) => ({ id: card.id, visible: index < 5 }))
 }
 
 export function isDashboardLayout(value: unknown): value is DashboardLayout {

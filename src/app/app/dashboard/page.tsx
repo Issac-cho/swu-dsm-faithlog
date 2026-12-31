@@ -92,7 +92,14 @@ export default async function DashboardPage() {
     .maybeSingle() : { data: null, error: null }
   cardFailure('commitment', 'dashboard.reflection.read', reflectionError)
 
+  const { data: notice, error: noticeError } = shown.includes('notice') ? await supabase
+    .from('community_notices').select('body').eq('community_id', membership.community_id).maybeSingle() : { data: null, error: null }
+  cardFailure('notice', 'dashboard.notice.read', noticeError)
+  const visible = shown.filter(id => id !== 'notice' || failures.notice || notice?.body?.trim())
+
   const cards: Partial<Record<DashboardCardId, ReactNode>> = {
+    notice: (<Card className="border-primary/20 bg-primary/5"><CardHeader><CardTitle>공동체 공지</CardTitle></CardHeader>
+      <CardContent><p className="min-h-[4.5rem] whitespace-pre-wrap break-words text-sm leading-6">{notice?.body}</p></CardContent></Card>),
     today: (<Card className={`flex flex-col relative overflow-hidden transition-all duration-300 ${activeBonus ? 'border-yellow-400 bg-gradient-to-br from-yellow-50 to-orange-50 shadow-md ring-1 ring-yellow-400/50' : ''}`}>
           {activeBonus && (
             <div className="absolute top-0 right-0 bg-gradient-to-r from-yellow-400 to-yellow-600 text-yellow-950 text-xs font-bold px-3 py-1 rounded-bl-lg shadow-sm animate-pulse">
@@ -182,7 +189,7 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>),
   }
-  for (const id of ['today', 'ranking', 'commitment'] as const) {
+  for (const id of ['notice', 'today', 'ranking', 'commitment'] as const) {
     const reference = failures[id]
     if (reference) cards[id] = <ReadFailureCard title={DASHBOARD_CARDS.find(card => card.id === id)!.title} reference={reference} />
   }
@@ -206,12 +213,12 @@ export default async function DashboardPage() {
         <CardTitle>아직 추가된 기능이 없습니다</CardTitle>
         <CardDescription>{isAdmin ? '관리자 페이지에서 공동체가 사용할 기능을 선택하세요.' : '공동체 관리자가 기능을 추가하면 이곳에서 사용할 수 있습니다.'}</CardDescription>
         {isAdmin && <Link href="/app/admin" className="text-primary underline">공동체 기능 설정하기</Link>}
-      </CardHeader></Card> : shown.length === 0 ? <Card><CardHeader>
+      </CardHeader></Card> : visible.length === 0 ? <Card><CardHeader>
         <CardTitle>표시할 대시보드 카드가 없습니다</CardTitle>
         <CardDescription>메뉴에서 공동체가 사용 중인 기능에 접근할 수 있습니다.</CardDescription>
       </CardHeader></Card> : null}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {shown.map((id, index) => <ChristmasCard key={id} snowman={index === 0}>{cards[id]}</ChristmasCard>)}
+        {visible.map((id, index) => <ChristmasCard key={id} snowman={index === 0}>{cards[id]}</ChristmasCard>)}
       </div>
     </div>
   )

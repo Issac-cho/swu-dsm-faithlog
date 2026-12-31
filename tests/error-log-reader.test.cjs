@@ -90,7 +90,7 @@ test('reader bypasses session refresh middleware even with stale cookies; mainte
     'next/server': { NextResponse: { next: () => new Response(null) } },
     '@/lib/auth-server': { readAuthUser() { throw Error('reader must not refresh auth') } },
     '@/lib/maintenance': { maintenanceConfig: () => ({ mode: 'locked' }) },
-  }, [], { Response })
+  }, [], { Response, process: { env: {} } })
   assert.equal((await middleware.updateSession({ nextUrl: { pathname: '/api/operator/error-logs' } })).status, 200)
   const locked = load('src/lib/error-log-reader.ts', {
     'node:crypto': crypto, './server-errors': load('src/lib/server-errors.ts'),
