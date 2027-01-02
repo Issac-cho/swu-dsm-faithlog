@@ -9,7 +9,7 @@ export const CLIENT_ACTION_NAMES = [
   'resetCommunityTalents', 'saveChecklistAlarm', 'saveNotificationItem', 'saveNotificationPreference', 'savePost',
   'savePrayerCampaign', 'savePrayerNotification', 'savePrayerRecord', 'saveRankAlarmSettings', 'saveReflection',
   'searchCommunities', 'setContactPreference', 'setExtraNotificationPreference', 'setRankAlarmPreference', 'signup',
-  'submitInquiry', 'toggleRecord', 'updateCommunityModules', 'updateCommunityNotice', 'updateCommunityPassword', 'updateCommunityTheme',
+  'submitInquiry', 'mutateIntercession', 'toggleRecord', 'updateCommunityModules', 'updateCommunityNotice', 'updateCommunityPassword', 'updateCommunityTheme',
   'updateDashboardLayout', 'updateProfile', 'updateRecordMemo', 'updateTalentPolicy'
 ] as const
 export type ClientActionName = typeof CLIENT_ACTION_NAMES[number]
@@ -73,7 +73,7 @@ export const validReference = (value: unknown): value is string => typeof value 
 export const errorSeverity = (category: ErrorCategory) => ['temporary', 'configuration', 'unexpected'].includes(category) ? 'error' as const : 'warning' as const
 
 // Keep route structure without recording resource IDs, query strings or user-supplied path text.
-const routeParts = new Set(['app', 'api', 'auth', 'login', 'signup', 'install', 'dashboard', 'checklist', 'history', 'reflection', 'cell', 'shepherd', 'directory', 'settings', 'admin', 'operator', 'analytics', 'community', 'communities', 'create', 'join', 'users', 'manage', 'notifications', 'detail', 'open', 'unavailable', 'device', 'cron', 'errors', 'callback'])
+const routeParts = new Set(['app', 'api', 'auth', 'login', 'signup', 'install', 'dashboard', 'checklist', 'history', 'reflection', 'intercession', 'cell', 'shepherd', 'directory', 'settings', 'admin', 'operator', 'analytics', 'community', 'communities', 'create', 'join', 'users', 'manage', 'notifications', 'detail', 'open', 'unavailable', 'device', 'cron', 'errors', 'callback'])
 export function safeErrorRoute(path: string) {
   return '/' + path.split(/[?#]/)[0].split('/').filter(Boolean).slice(0, 12)
     .map(part => routeParts.has(part) ? part : ':id').join('/')

@@ -25,7 +25,7 @@ test('all module combinations gate menus, talent dependencies, and relationship 
     assert.equal(urls.includes('/app/prayer'), has('prayer') && has('checklist'))
     assert.equal(urls.includes('/app/history'), has('checklist'))
     assert.equal(urls.includes('/app/reflection'), has('reflection'))
-    for (const id of ['cell', 'shepherd', 'directory']) assert.equal(urls.includes(`/app/${id}`), has(id))
+    for (const id of ['cell', 'shepherd', 'directory', 'intercession']) assert.equal(urls.includes(`/app/${id}`), has(id))
     const viewer = { userId: 'a', role: 'member', cellId: 'one' }
     const target = { userId: 'b', cellId: 'one' }
     assert.equal(modules.canViewMemberHistory(enabled, viewer, target, false), has('checklist') && has('cell'))
@@ -52,7 +52,8 @@ test('settings reject forged modules and invalid dependencies before calling the
   assert.equal(writes, 0)
   assert.ok((await actions.updateCommunityModules('community', [])).success)
   assert.ok((await actions.updateCommunityModules('community', ['checklist', 'talent'])).success)
-  assert.equal(writes, 2)
+  assert.ok((await actions.updateCommunityModules('community', ['intercession'])).success)
+  assert.equal(writes, 3)
 })
 
 test('a stale reward button cannot call the reward RPC after talent is disabled', async () => {
