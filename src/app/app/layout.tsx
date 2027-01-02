@@ -18,6 +18,9 @@ import BackButton from '@/components/BackButton'
 import { readAuthUser } from '@/lib/auth-server'
 import { checkServerRead } from '@/lib/server-errors'
 import { ChristmasEffects } from '@/components/ChristmasEffects'
+import AdminModuleAnnouncement from '@/components/AdminModuleAnnouncement'
+import { canSeeModuleAnnouncement } from '@/lib/admin-module-announcement'
+import { closureFrozen } from '@/lib/community-closure'
 
 export default async function AppLayout({
   children,
@@ -105,6 +108,8 @@ export default async function AppLayout({
         </div>
       </header>
       <AnalyticsTracker userId={user.id} />
+      {!verifying && membership && canSeeModuleAnnouncement(membership.role) && !closureFrozen(closure) &&
+        <AdminModuleAnnouncement key={`${user.id}:${membership.community_id}`} userId={user.id} communityId={membership.community_id} role={membership.role} />}
       <main className="flex-1 w-full max-w-5xl mx-auto">
         <CommunityClosureBoundary community={membership?.community_id || null} status={closure} blocked={!!admission?.blocked && !admission.membershipId}>{children}</CommunityClosureBoundary>
       </main>
